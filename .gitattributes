@@ -1,0 +1,5 @@
+# Keep developer-only files out of release archives (git archive).
+/.gitattributes export-ignore
+/tests export-ignore
+* text=auto eol=lf
+*.json text eol=lf

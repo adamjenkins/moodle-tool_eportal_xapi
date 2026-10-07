@@ -1,0 +1,157 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template tool_eportal_xapi/monitor
+
+    Study-log sync monitoring page.
+
+    Classes required for JS:
+    * none
+
+    Data attributes required for JS:
+    * none
+
+    Context variables required for this template:
+    * enabled, lrsenabled, configured, keyfrommexcbt - bool
+    * jwksurl, issuer, portalid - string
+    * hasrun - bool; lastrun - string; laststatus - int; lasterror - string|null; failcount - int
+    * since - string; morepending, backoff, backfillrunning - bool; backoffuntil - string
+    * total, unlinked - int; counts - [{label, count}]; haserrors - bool; errors - [{reason, count}]
+    * metafetched, metanotpublic, metafailed - int
+    * canmanage, cansettings - bool; actionurl, sesskey, settingsurl - string
+
+    Example context (json):
+    {
+        "enabled": true, "lrsenabled": true, "configured": true, "keyfrommexcbt": false,
+        "jwksurl": "https://example.org/admin/tool/eportal_xapi/certs.php",
+        "issuer": "https://example.org", "portalid": "portal-0001",
+        "hasrun": true, "lastrun": "Wednesday, 7 October 2026, 10:30 AM", "laststatus": 200,
+        "lasterror": null, "failcount": 0, "since": "2026-10-07T01:00:00.000",
+        "morepending": false, "backoff": false, "backoffuntil": "", "backfillrunning": false,
+        "total": 120, "unlinked": 2,
+        "counts": [{"label": "Pending", "count": 3}, {"label": "Sent", "count": 110},
+                   {"label": "Failed", "count": 1}, {"label": "Skipped", "count": 6}],
+        "haserrors": true, "errors": [{"reason": "actor_personal_data:mbox", "count": 6}],
+        "metafetched": 4, "metanotpublic": 1, "metafailed": 0,
+        "canmanage": true, "cansettings": true,
+        "actionurl": "https://example.org/admin/tool/eportal_xapi/index.php", "sesskey": "abc123",
+        "settingsurl": "https://example.org/admin/settings.php?section=tool_eportal_xapi"
+    }
+}}
+<div class="tool_eportal_xapi-monitor">
+    <div class="alert alert-info" role="note">{{#str}} unverifiednotice, tool_eportal_xapi {{/str}}</div>
+
+    {{^enabled}}
+        <div class="alert alert-warning">{{#str}} notenabled, tool_eportal_xapi {{/str}}</div>
+    {{/enabled}}
+    {{^configured}}
+        <div class="alert alert-warning">{{#str}} notconfigured, tool_eportal_xapi {{/str}}</div>
+    {{/configured}}
+    {{^keyfrommexcbt}}
+        <div class="alert alert-warning">
+            {{#str}} fallbackkeywarning, tool_eportal_xapi {{/str}}
+            <a href="{{jwksurl}}">{{jwksurl}}</a>
+        </div>
+    {{/keyfrommexcbt}}
+
+    <h3>{{#str}} heading_mexcbt, tool_eportal_xapi {{/str}}</h3>
+    <table class="table table-sm generaltable">
+        <tbody>
+            <tr><th scope="row">{{#str}} keysource, tool_eportal_xapi {{/str}}</th>
+                <td>{{#keyfrommexcbt}}{{#str}} keysource_mexcbt, tool_eportal_xapi {{/str}}{{/keyfrommexcbt}}{{^keyfrommexcbt}}{{#str}} keysource_fallback, tool_eportal_xapi {{/str}}{{/keyfrommexcbt}}</td></tr>
+            <tr><th scope="row">{{#str}} issuer, tool_eportal_xapi {{/str}}</th><td>{{issuer}}</td></tr>
+            <tr><th scope="row">{{#str}} portalid, tool_eportal_xapi {{/str}}</th><td>{{portalid}}</td></tr>
+            <tr><th scope="row">{{#str}} lastrun, tool_eportal_xapi {{/str}}</th>
+                <td>{{#hasrun}}{{lastrun}}{{/hasrun}}{{^hasrun}}{{#str}} never, tool_eportal_xapi {{/str}}{{/hasrun}}</td></tr>
+            <tr><th scope="row">{{#str}} laststatus, tool_eportal_xapi {{/str}}</th><td>{{laststatus}}</td></tr>
+            {{#lasterror}}
+            <tr><th scope="row">{{#str}} lasterror, tool_eportal_xapi {{/str}}</th><td class="text-danger">{{lasterror}}</td></tr>
+            {{/lasterror}}
+            <tr><th scope="row">{{#str}} failcount, tool_eportal_xapi {{/str}}</th><td>{{failcount}}</td></tr>
+            {{#backoff}}
+            <tr><th scope="row">{{#str}} backoffuntil, tool_eportal_xapi {{/str}}</th><td>{{backoffuntil}}</td></tr>
+            {{/backoff}}
+            <tr><th scope="row">{{#str}} since, tool_eportal_xapi {{/str}}</th><td><code>{{since}}</code></td></tr>
+            {{#morepending}}
+            <tr><th scope="row">{{#str}} morepending, tool_eportal_xapi {{/str}}</th><td>{{#str}} yes {{/str}}</td></tr>
+            {{/morepending}}
+            {{#backfillrunning}}
+            <tr><th scope="row">{{#str}} backfillrunning, tool_eportal_xapi {{/str}}</th><td>{{#str}} yes {{/str}}</td></tr>
+            {{/backfillrunning}}
+        </tbody>
+    </table>
+
+    <h3>{{#str}} heading_staging, tool_eportal_xapi {{/str}}</h3>
+    <table class="table table-sm generaltable">
+        <tbody>
+            <tr><th scope="row">{{#str}} total, tool_eportal_xapi {{/str}}</th><td>{{total}}</td></tr>
+            {{#counts}}
+            <tr><th scope="row">{{label}}</th><td>{{count}}</td></tr>
+            {{/counts}}
+            <tr><th scope="row">{{#str}} unlinked, tool_eportal_xapi {{/str}}</th><td>{{unlinked}}</td></tr>
+            <tr><th scope="row">{{#str}} lrsforwarding, tool_eportal_xapi {{/str}}</th>
+                <td>{{#lrsenabled}}{{#str}} yes {{/str}}{{/lrsenabled}}{{^lrsenabled}}{{#str}} no {{/str}}{{/lrsenabled}}</td></tr>
+        </tbody>
+    </table>
+
+    {{#haserrors}}
+    <h3>{{#str}} heading_errors, tool_eportal_xapi {{/str}}</h3>
+    <table class="table table-sm generaltable">
+        <thead>
+            <tr><th scope="col">{{#str}} reason, tool_eportal_xapi {{/str}}</th><th scope="col">{{#str}} count, tool_eportal_xapi {{/str}}</th></tr>
+        </thead>
+        <tbody>
+            {{#errors}}
+            <tr><td><code>{{reason}}</code></td><td>{{count}}</td></tr>
+            {{/errors}}
+        </tbody>
+    </table>
+    {{/haserrors}}
+
+    <h3>{{#str}} heading_metainfo, tool_eportal_xapi {{/str}}</h3>
+    <table class="table table-sm generaltable">
+        <tbody>
+            <tr><th scope="row">{{#str}} metafetched, tool_eportal_xapi {{/str}}</th><td>{{metafetched}}</td></tr>
+            <tr><th scope="row">{{#str}} metanotpublic, tool_eportal_xapi {{/str}}</th><td>{{metanotpublic}}</td></tr>
+            <tr><th scope="row">{{#str}} metafailed, tool_eportal_xapi {{/str}}</th><td>{{metafailed}}</td></tr>
+        </tbody>
+    </table>
+
+    {{#canmanage}}
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <form method="post" action="{{actionurl}}">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="action" value="runfetch">
+            <button type="submit" class="btn btn-primary">{{#str}} runfetch, tool_eportal_xapi {{/str}}</button>
+        </form>
+        <form method="post" action="{{actionurl}}">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="action" value="runforward">
+            <button type="submit" class="btn btn-secondary">{{#str}} runforward, tool_eportal_xapi {{/str}}</button>
+        </form>
+        <form method="post" action="{{actionurl}}">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="action" value="retryfailed">
+            <button type="submit" class="btn btn-secondary">{{#str}} retryfailed, tool_eportal_xapi {{/str}}</button>
+        </form>
+    </div>
+    <p class="text-muted">{{#str}} runnowhelp, tool_eportal_xapi {{/str}}</p>
+    {{/canmanage}}
+    {{#cansettings}}
+    <p><a href="{{settingsurl}}">{{#str}} settings, tool_eportal_xapi {{/str}}</a></p>
+    {{/cansettings}}
+</div>

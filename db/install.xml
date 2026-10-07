@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XMLDB PATH="admin/tool/eportal_xapi/db" VERSION="20261007" COMMENT="XMLDB file for tool_eportal_xapi"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="../../../../lib/xmldb/xmldb.xsd"
+>
+  <TABLES>
+    <TABLE NAME="tool_eportal_xapi_stmt" COMMENT="Staged xAPI statements fetched from the MEXCBT study-log API (personal data)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="statementid" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false" COMMENT="xAPI statement id (UUID), de-duplication key"/>
+        <FIELD NAME="source" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="Where the statement came from: mexcbt"/>
+        <FIELD NAME="actoruuid" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false" COMMENT="actor.account.name (user identifier UUID)"/>
+        <FIELD NAME="actorhomepage" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="actor.account.homePage, trimmed"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Moodle user resolved from the UUID, null if unknown"/>
+        <FIELD NAME="verb" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="verb.id"/>
+        <FIELD NAME="objectid" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="object.id"/>
+        <FIELD NAME="objectidhash" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="sha1(objectid)"/>
+        <FIELD NAME="deliveryid" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="MEXCBT deliveryId context extension"/>
+        <FIELD NAME="deliveryidhash" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="sha1(deliveryid)"/>
+        <FIELD NAME="parentid" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="context.contextActivities.parent[0].id"/>
+        <FIELD NAME="success" TYPE="int" LENGTH="1" NOTNULL="false" SEQUENCE="false" COMMENT="result.success"/>
+        <FIELD NAME="completion" TYPE="int" LENGTH="1" NOTNULL="false" SEQUENCE="false" COMMENT="result.completion"/>
+        <FIELD NAME="scoreraw" TYPE="number" LENGTH="12" NOTNULL="false" SEQUENCE="false" DECIMALS="5" COMMENT="result.score.raw"/>
+        <FIELD NAME="scoremax" TYPE="number" LENGTH="12" NOTNULL="false" SEQUENCE="false" DECIMALS="5" COMMENT="result.score.max"/>
+        <FIELD NAME="scorescaled" TYPE="number" LENGTH="12" NOTNULL="false" SEQUENCE="false" DECIMALS="5" COMMENT="result.score.scaled"/>
+        <FIELD NAME="response" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="result.response"/>
+        <FIELD NAME="timestamp" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Statement timestamp, epoch seconds"/>
+        <FIELD NAME="timestampraw" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="Statement timestamp as sent"/>
+        <FIELD NAME="stored" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="Statement stored value as sent, if any"/>
+        <FIELD NAME="statement" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="Raw statement JSON"/>
+        <FIELD NAME="timefetched" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="forwardstatus" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 pending, 1 sent, 2 failed, 3 skipped"/>
+        <FIELD NAME="forwardattempts" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timeforwarded" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="lasterror" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="statementid" UNIQUE="true" FIELDS="statementid"/>
+        <INDEX NAME="actoruuid" UNIQUE="false" FIELDS="actoruuid"/>
+        <INDEX NAME="verb" UNIQUE="false" FIELDS="verb"/>
+        <INDEX NAME="objectidhash" UNIQUE="false" FIELDS="objectidhash"/>
+        <INDEX NAME="userid-timestamp" UNIQUE="false" FIELDS="userid, timestamp"/>
+        <INDEX NAME="deliveryidhash-userid" UNIQUE="false" FIELDS="deliveryidhash, userid"/>
+        <INDEX NAME="forwardstatus-id" UNIQUE="false" FIELDS="forwardstatus, id"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="tool_eportal_xapi_cursor" COMMENT="Polling cursor per source (live and backfill)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="source" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="mexcbt (live) or mexcbt_backfill"/>
+        <FIELD NAME="since" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false" COMMENT="Next since value, ISO 8601 ms UTC"/>
+        <FIELD NAME="moreurl" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Pending more URL, copied verbatim"/>
+        <FIELD NAME="lastrun" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="laststatus" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Last HTTP status, 0 = not run or network error"/>
+        <FIELD NAME="lasterror" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="failcount" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="source" UNIQUE="true" FIELDS="source"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="tool_eportal_xapi_meta" COMMENT="MEXCBT question metadata (getMetaInfo) per delivery">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="deliveryidhash" TYPE="char" LENGTH="40" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="deliveryid" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="json" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Raw response, null when not public or failed"/>
+        <FIELD NAME="httpstatus" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="406 = metadata not public"/>
+        <FIELD NAME="timefetched" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="deliveryidhash" UNIQUE="true" FIELDS="deliveryidhash"/>
+      </INDEXES>
+    </TABLE>
+  </TABLES>
+</XMLDB>

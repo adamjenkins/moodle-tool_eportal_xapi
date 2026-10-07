@@ -1,0 +1,165 @@
+// This file is part of eportal-fixtures.
+//
+// eportal-fixtures is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// eportal-fixtures is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with eportal-fixtures.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace tool_eportal_xapi\local;
+
+/**
+ * Typed access to the plugin settings (dev-docs/gakushu-e-portal/RELATIONS.md §5.1).
+ *
+ * @package    tool_eportal_xapi
+ * @copyright  2026 Adam Jenkins <adam@wisecat.net>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class config {
+    /** @var string Default study-log scope [SPEC ML-8, erratum E-1]. */
+    public const DEFAULT_SCOPE_STUDYLOG = 'https://mexcbt.mext.go.jp/auth/scope/studylog.readonly';
+
+    /** @var string Default question-metadata scope [SPEC ML-8, erratum E-1]. */
+    public const DEFAULT_SCOPE_TESTMETA = 'https://mexcbt.mext.go.jp/auth/scope/testmeta.readonly';
+
+    /** @var int Maximum statements per study-log page [SPEC ML-9]. */
+    public const MAX_PAGE = 1000;
+
+    /**
+     * Read one setting.
+     *
+     * @param string $name
+     * @param mixed $default value when unset or ''
+     * @return mixed
+     */
+    public static function get(string $name, mixed $default = ''): mixed {
+        $value = get_config('tool_eportal_xapi', $name);
+        if ($value === false || $value === null || $value === '') {
+            return $default;
+        }
+        return $value;
+    }
+
+    /**
+     * Master switch for both sync tasks.
+     *
+     * @return bool
+     */
+    public static function enabled(): bool {
+        return (bool) self::get('enabled', 0);
+    }
+
+    /**
+     * Whether LRS forwarding is on.
+     *
+     * @return bool
+     */
+    public static function lrs_enabled(): bool {
+        return (bool) self::get('lrs_enabled', 0);
+    }
+
+    /**
+     * The 学習eポータル識別子: mod_mexcbt's portalid, else this plugin's own setting.
+     *
+     * @return string
+     */
+    public static function get_portal_id(): string {
+        if (assertion_signer::mexcbt_available()) {
+            $id = (string) \mod_mexcbt\platform::get_portal_id();
+            if ($id !== '') {
+                return $id;
+            }
+        }
+        return trim((string) self::get('portalid', ''));
+    }
+
+    /**
+     * The MEXCBT token URL with the {portalid} placeholder replaced [SPEC ML-7].
+     *
+     * @return string '' when not configured
+     */
+    public static function get_token_url(): string {
+        $url = trim((string) self::get('mexcbt_tokenurl', ''));
+        if ($url === '') {
+            return '';
+        }
+        if (str_contains($url, '{portalid}')) {
+            $portalid = self::get_portal_id();
+            if ($portalid === '') {
+                return '';
+            }
+            $url = str_replace('{portalid}', rawurlencode($portalid), $url);
+        }
+        return $url;
+    }
+
+    /**
+     * The study-log scope.
+     *
+     * @return string
+     */
+    public static function scope_studylog(): string {
+        return trim((string) self::get('scope_studylog', self::DEFAULT_SCOPE_STUDYLOG));
+    }
+
+    /**
+     * The question-metadata scope.
+     *
+     * @return string
+     */
+    public static function scope_testmeta(): string {
+        return trim((string) self::get('scope_testmeta', self::DEFAULT_SCOPE_TESTMETA));
+    }
+
+    /**
+     * The limit parameter: 0 = server maximum; never above 1000.
+     *
+     * @return int
+     */
+    public static function page_limit(): int {
+        $limit = (int) self::get('pagelimit', 0);
+        if ($limit <= 0) {
+            return 0;
+        }
+        return min($limit, self::MAX_PAGE);
+    }
+
+    /**
+     * Statements per LRS POST.
+     *
+     * @return int
+     */
+    public static function forward_batch_size(): int {
+        return max(1, min(1000, (int) self::get('forwardbatchsize', 100)));
+    }
+
+    /**
+     * The first since value for the live cursor.
+     *
+     * @return string ISO 8601 ms UTC
+     */
+    public static function initial_since(): string {
+        $value = trim((string) self::get('initialsince', ''));
+        if ($value === '' || cursor::parse_time($value) === null) {
+            return cursor::format_time(time() - 30 * DAYSECS);
+        }
+        return $value;
+    }
+
+    /**
+     * The validator short names (or class names) in use.
+     *
+     * @return string[]
+     */
+    public static function validator_names(): array {
+        $raw = (string) self::get('validators', 'actor_uuid');
+        return array_values(array_filter(array_map('trim', explode(',', $raw)), fn($v) => $v !== ''));
+    }
+}
