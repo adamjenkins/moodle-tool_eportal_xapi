@@ -44,20 +44,35 @@ final class statement_record {
      * @param int $timestamp statement timestamp, epoch seconds
      */
     public function __construct(
+        /** @var int row id */
         public readonly int $id,
+        /** @var string xAPI statement id */
         public readonly string $statementid,
+        /** @var int|null Moodle user, null if the UUID is not known here */
         public readonly ?int $userid,
+        /** @var string user identifier (UUID) */
         public readonly string $actoruuid,
+        /** @var string verb IRI */
         public readonly string $verb,
+        /** @var string object IRI */
         public readonly string $objectid,
+        /** @var string|null MEXCBT deliveryId */
         public readonly ?string $deliveryid,
+        /** @var string|null parent activity IRI (interaction statements) */
         public readonly ?string $parentid,
+        /** @var bool|null result.success */
         public readonly ?bool $success,
+        /** @var bool|null result.completion */
         public readonly ?bool $completion,
+        /** @var float|null result.score.raw */
         public readonly ?float $scoreraw,
+        /** @var float|null result.score.max */
         public readonly ?float $scoremax,
+        /** @var float|null result.score.scaled */
         public readonly ?float $scorescaled,
+        /** @var string|null result.response */
         public readonly ?string $response,
+        /** @var int statement timestamp, epoch seconds */
         public readonly int $timestamp,
     ) {
     }

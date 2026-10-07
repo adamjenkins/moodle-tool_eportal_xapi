@@ -165,8 +165,10 @@ final class fetch_mexcbt_statements_test extends \advanced_testcase {
         $result = (new sync())->run_live();
         $this->assertSame('failed', $result->status);
         $this->assertSame(503, $result->httpstatus);
-        $this->assertCount(1, array_filter($sink->get_events(),
-            fn($e) => $e instanceof \tool_eportal_xapi\event\sync_failed));
+        $this->assertCount(1, array_filter(
+            $sink->get_events(),
+            fn($e) => $e instanceof \tool_eportal_xapi\event\sync_failed
+        ));
 
         $cursor = cursor::find(cursor::SOURCE_LIVE);
         $this->assertEquals(1, $cursor->record->failcount);

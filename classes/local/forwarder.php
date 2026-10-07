@@ -73,8 +73,15 @@ class forwarder {
         $batchsize = config::forward_batch_size();
         $lastid = 0;
         for ($batch = 0; $batch < $maxbatches; $batch++) {
-            $records = $DB->get_records_select('tool_eportal_xapi_stmt', 'forwardstatus = ? AND id > ?',
-                [stager::STATUS_PENDING, $lastid], 'id ASC', '*', 0, $batchsize);
+            $records = $DB->get_records_select(
+                'tool_eportal_xapi_stmt',
+                'forwardstatus = ? AND id > ?',
+                [stager::STATUS_PENDING, $lastid],
+                'id ASC',
+                '*',
+                0,
+                $batchsize
+            );
             if (!$records) {
                 break;
             }
@@ -128,7 +135,6 @@ class forwarder {
         }
         if ($result->sent || $result->failed) {
             statements_forwarded::create([
-                'context' => \core\context\system::instance(),
                 'other' => ['sent' => $result->sent, 'failed' => $result->failed],
             ])->trigger();
         }
@@ -179,8 +185,10 @@ class forwarder {
     public static function retry_failed(): int {
         global $DB;
         $count = $DB->count_records('tool_eportal_xapi_stmt', ['forwardstatus' => stager::STATUS_FAILED]);
-        $DB->execute('UPDATE {tool_eportal_xapi_stmt} SET forwardstatus = ?, forwardattempts = 0 WHERE forwardstatus = ?',
-            [stager::STATUS_PENDING, stager::STATUS_FAILED]);
+        $DB->execute(
+            'UPDATE {tool_eportal_xapi_stmt} SET forwardstatus = ?, forwardattempts = 0 WHERE forwardstatus = ?',
+            [stager::STATUS_PENDING, stager::STATUS_FAILED]
+        );
         return $count;
     }
 }

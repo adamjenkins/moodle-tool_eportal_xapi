@@ -66,12 +66,14 @@ $backfill = cursor::find(cursor::SOURCE_BACKFILL);
 $signer = new assertion_signer();
 
 $counts = [];
-foreach ([
+foreach (
+    [
     stager::STATUS_PENDING => 'status_pending',
     stager::STATUS_SENT => 'status_sent',
     stager::STATUS_FAILED => 'status_failed',
     stager::STATUS_SKIPPED => 'status_skipped',
-] as $code => $key) {
+    ] as $code => $key
+) {
     $counts[] = [
         'label' => get_string($key, 'tool_eportal_xapi'),
         'count' => $DB->count_records('tool_eportal_xapi_stmt', ['forwardstatus' => $code]),
@@ -86,7 +88,10 @@ $errorrows = $DB->get_recordset_sql(
       WHERE forwardstatus IN (:failed, :skipped) AND lasterror IS NOT NULL
    GROUP BY $reasonsql
    ORDER BY COUNT(1) DESC",
-    ['failed' => stager::STATUS_FAILED, 'skipped' => stager::STATUS_SKIPPED], 0, 10);
+    ['failed' => stager::STATUS_FAILED, 'skipped' => stager::STATUS_SKIPPED],
+    0,
+    10
+);
 foreach ($errorrows as $row) {
     $lasterrors[] = ['reason' => $row->reason, 'count' => (int) $row->cnt];
 }

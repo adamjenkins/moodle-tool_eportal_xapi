@@ -125,8 +125,14 @@ class sync {
      * @param callable|null $progress
      * @return void
      */
-    private function drain(cursor $cursor, ?string $until, int $maxpages, bool $advancesince, \stdClass $result,
-            ?callable $progress = null): void {
+    private function drain(
+        cursor $cursor,
+        ?string $until,
+        int $maxpages,
+        bool $advancesince,
+        \stdClass $result,
+        ?callable $progress = null
+    ): void {
         $usingmore = !empty($cursor->record->moreurl);
         $maxtime = null;
         $consistent = null;
@@ -212,12 +218,10 @@ class sync {
         $context = \core\context\system::instance();
         if ($result->status === 'failed') {
             sync_failed::create([
-                'context' => $context,
                 'other' => ['source' => $source, 'httpstatus' => (int) $result->httpstatus],
             ])->trigger();
         } else if ($result->status === 'ok') {
             sync_completed::create([
-                'context' => $context,
                 'other' => [
                     'source' => $source,
                     'received' => $result->received,

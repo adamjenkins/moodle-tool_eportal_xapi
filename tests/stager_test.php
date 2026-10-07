@@ -127,8 +127,11 @@ final class stager_test extends \advanced_testcase {
         $this->resetAfterTest();
         set_config('lrs_enabled', 0, 'tool_eportal_xapi');
         (new stager())->stage(array_values(self::samples()));
-        $this->assertSame(6, $DB->count_records('tool_eportal_xapi_stmt',
-            ['forwardstatus' => stager::STATUS_SKIPPED, 'lasterror' => 'lrs_disabled']));
+        $this->assertSame(6, $DB->count_records_select(
+            'tool_eportal_xapi_stmt',
+            'forwardstatus = :status AND ' . $DB->sql_compare_text('lasterror') . ' = ' . $DB->sql_compare_text(':err'),
+            ['status' => stager::STATUS_SKIPPED, 'err' => 'lrs_disabled']
+        ));
     }
 
     /**

@@ -129,8 +129,10 @@ final class lrs_client_test extends \advanced_testcase {
         $this->assertSame('lrs_conflict_already_stored', $results[1]['note']);
         $put = $this->history[1]['request'];
         $this->assertSame('PUT', $put->getMethod());
-        $this->assertSame('http://lrs.example/xapi/statements?statementId=11111111-2222-4333-8444-555555555551',
-            (string) $put->getUri());
+        $this->assertSame(
+            'http://lrs.example/xapi/statements?statementId=11111111-2222-4333-8444-555555555551',
+            (string) $put->getUri()
+        );
     }
 
     /**

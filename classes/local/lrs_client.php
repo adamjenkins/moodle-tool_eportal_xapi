@@ -203,8 +203,13 @@ class lrs_client {
         }
         $body = json_decode((string) $response->getBody(), true);
         if ($response->getStatusCode() !== 200 || !is_array($body) || empty($body['access_token'])) {
-            throw new http_exception('error_lrstoken', $response->getStatusCode(), mexcbt_client::short_error($response),
-                'token', mexcbt_client::retry_after($response));
+            throw new http_exception(
+                'error_lrstoken',
+                $response->getStatusCode(),
+                mexcbt_client::short_error($response),
+                'token',
+                mexcbt_client::retry_after($response)
+            );
         }
         $expiresin = isset($body['expires_in']) ? (int) $body['expires_in'] : HOURSECS;
         self::$token = ['token' => (string) $body['access_token'], 'expires' => time() + max(0, $expiresin - 60)];
@@ -227,7 +232,12 @@ class lrs_client {
      * @return http_exception
      */
     private static function failure(ResponseInterface $response): http_exception {
-        return new http_exception('error_lrs', $response->getStatusCode(), mexcbt_client::short_error($response),
-            (string) $response->getStatusCode(), mexcbt_client::retry_after($response));
+        return new http_exception(
+            'error_lrs',
+            $response->getStatusCode(),
+            mexcbt_client::short_error($response),
+            (string) $response->getStatusCode(),
+            mexcbt_client::retry_after($response)
+        );
     }
 }

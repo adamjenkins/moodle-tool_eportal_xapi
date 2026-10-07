@@ -1,17 +1,18 @@
-// This file is part of eportal-fixtures.
+<?php
+// This file is part of Moodle - http://moodle.org/
 //
-// eportal-fixtures is free software: you can redistribute it and/or modify
+// Moodle is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
 //
-// eportal-fixtures is distributed in the hope that it will be useful,
+// Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with eportal-fixtures.  If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
  * Install steps: fallback key pair and the first since value.
@@ -37,8 +38,11 @@ function xmldb_tool_eportal_xapi_install(): bool {
 
     // First since value: 30 days before install (RELATIONS §5.1 "initialsince").
     if (!get_config('tool_eportal_xapi', 'initialsince')) {
-        set_config('initialsince', \tool_eportal_xapi\local\cursor::format_time(time() - 30 * DAYSECS),
-            'tool_eportal_xapi');
+        set_config(
+            'initialsince',
+            \tool_eportal_xapi\local\cursor::format_time(time() - 30 * DAYSECS),
+            'tool_eportal_xapi'
+        );
     }
     return true;
 }

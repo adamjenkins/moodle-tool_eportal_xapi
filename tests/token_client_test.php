@@ -70,8 +70,11 @@ final class token_client_test extends \advanced_testcase {
      */
     public function test_assertion_claims(): void {
         global $CFG;
-        $client = $this->client([new Response(200, ['Content-Type' => 'application/json'],
-            '{"access_token":"tok-1","token_type":"Bearer","expires_in":3600}')]);
+        $client = $this->client([new Response(
+            200,
+            ['Content-Type' => 'application/json'],
+            '{"access_token":"tok-1","token_type":"Bearer","expires_in":3600}'
+        )]);
 
         $token = $client->get_studylog_token();
         $this->assertSame('tok-1', $token);
@@ -88,9 +91,12 @@ final class token_client_test extends \advanced_testcase {
         $this->assertContains('https://mexcbt.mext.go.jp/auth/scope/studylog.readonly', $scopes);
         $this->assertContains('https://mexcbt.mext.go.jp/auth/scope/testmeta.readonly', $scopes);
 
-        $headers = null;
-        $claims = JWT::decode($form['client_assertion'], new Key(assertion_signer::get_fallback_public_key(), 'RS256'),
-            $headers);
+        $headers = new \stdClass();
+        $claims = JWT::decode(
+            $form['client_assertion'],
+            new Key(assertion_signer::get_fallback_public_key(), 'RS256'),
+            $headers
+        );
         $this->assertSame($CFG->wwwroot, $claims->iss);
         $this->assertSame($CFG->wwwroot, $claims->sub);
         $this->assertSame('https://mexcbt.example/api/Lti/AccessToken/portal-0001', $claims->aud);
@@ -124,8 +130,11 @@ final class token_client_test extends \advanced_testcase {
      * 400 {"error":"invalid_request"} [V6 p.63] is reported with its status and error code.
      */
     public function test_400_invalid_request(): void {
-        $client = $this->client([new Response(400, ['Content-Type' => 'application/json;charset=UTF-8'],
-            '{"error":"invalid_request"}')]);
+        $client = $this->client([new Response(
+            400,
+            ['Content-Type' => 'application/json;charset=UTF-8'],
+            '{"error":"invalid_request"}'
+        )]);
         try {
             $client->get_studylog_token();
             $this->fail('Expected an http_exception');

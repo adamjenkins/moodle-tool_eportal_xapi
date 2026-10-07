@@ -1,17 +1,18 @@
-// This file is part of eportal-fixtures.
+<?php
+// This file is part of Moodle - http://moodle.org/
 //
-// eportal-fixtures is free software: you can redistribute it and/or modify
+// Moodle is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
 //
-// eportal-fixtures is distributed in the hope that it will be useful,
+// Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with eportal-fixtures.  If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace tool_eportal_xapi\local;
 
@@ -41,13 +42,23 @@ class http_exception extends \moodle_exception {
      * @param string $errorcode2 short machine-readable error
      * @param int|null $retryafter Retry-After seconds
      */
-    public function __construct(string $stringkey, int $httpstatus, string $detail = '', string $errorcode2 = '',
-            ?int $retryafter = null) {
+    public function __construct(
+        string $stringkey,
+        int $httpstatus,
+        string $detail = '',
+        string $errorcode2 = '',
+        ?int $retryafter = null
+    ) {
         $this->httpstatus = $httpstatus;
         $this->errorcode2 = $errorcode2;
         $this->retryafter = $retryafter;
-        parent::__construct($stringkey, 'tool_eportal_xapi', '', (object) ['status' => $httpstatus, 'detail' => $detail],
-            $detail);
+        parent::__construct(
+            $stringkey,
+            'tool_eportal_xapi',
+            '',
+            (object) ['status' => $httpstatus, 'detail' => $detail],
+            $detail
+        );
     }
 
     /**

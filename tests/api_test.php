@@ -46,7 +46,9 @@ final class api_test extends \advanced_testcase {
         /** @var \tool_eportal_xapi_generator $generator */
         $generator = $this->getDataGenerator()->get_plugin_generator('tool_eportal_xapi');
         return $generator->create_statement(array_replace_recursive(
-            ['verb' => ['id' => $verb], 'deliveryid' => $delivery, 'timestamp' => $time], $extra), $userid);
+            ['verb' => ['id' => $verb], 'deliveryid' => $delivery, 'timestamp' => $time],
+            $extra
+        ), $userid);
     }
 
     /**
@@ -87,10 +89,20 @@ final class api_test extends \advanced_testcase {
         $this->resetAfterTest();
         $u1 = (int) $this->getDataGenerator()->create_user()->id;
         $u2 = (int) $this->getDataGenerator()->create_user()->id;
-        $this->stmt($u1, api::VERB_COMPLETED, self::D1, '2026-05-01T09:30:00.000Z',
-            ['result' => ['score' => ['raw' => 3, 'max' => 10, 'scaled' => 0.3]]]);
-        $this->stmt($u1, api::VERB_COMPLETED, self::D1, '2026-06-01T09:30:00.000Z',
-            ['result' => ['score' => ['raw' => 8, 'max' => 10, 'scaled' => 0.8], 'success' => true]]);
+        $this->stmt(
+            $u1,
+            api::VERB_COMPLETED,
+            self::D1,
+            '2026-05-01T09:30:00.000Z',
+            ['result' => ['score' => ['raw' => 3, 'max' => 10, 'scaled' => 0.3]]]
+        );
+        $this->stmt(
+            $u1,
+            api::VERB_COMPLETED,
+            self::D1,
+            '2026-06-01T09:30:00.000Z',
+            ['result' => ['score' => ['raw' => 8, 'max' => 10, 'scaled' => 0.8], 'success' => true]]
+        );
         $this->stmt($u2, api::VERB_COMPLETED, self::D2, '2026-06-01T09:30:00.000Z');
         $this->stmt($u2, api::VERB_ATTEMPTED, self::D1, '2026-06-01T09:00:00.000Z');
 

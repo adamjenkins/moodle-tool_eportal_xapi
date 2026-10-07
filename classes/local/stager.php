@@ -151,9 +151,11 @@ class stager {
         $verb = $statement->verb->id ?? null;
         $objectid = $statement->object->id ?? null;
         $timestampraw = $statement->timestamp ?? null;
-        if (!is_string($verb) || $verb === '' || \core_text::strlen($verb) > 255
+        if (
+            !is_string($verb) || $verb === '' || \core_text::strlen($verb) > 255
                 || !is_string($objectid) || $objectid === ''
-                || !is_string($timestampraw) || \core_text::strlen($timestampraw) > 40) {
+                || !is_string($timestampraw) || \core_text::strlen($timestampraw) > 40
+        ) {
             return null;
         }
         $timestamp = cursor::parse_time($timestampraw);
@@ -242,7 +244,10 @@ class stager {
         }
         $uuids = array_keys($DB->get_records_sql(
             "SELECT DISTINCT actoruuid FROM {tool_eportal_xapi_stmt} WHERE userid IS NULL AND actoruuid <> ''",
-            [], 0, $limit));
+            [],
+            0,
+            $limit
+        ));
         $updated = 0;
         foreach ($uuids as $uuid) {
             $userid = identity_bridge::find_userid($uuid);

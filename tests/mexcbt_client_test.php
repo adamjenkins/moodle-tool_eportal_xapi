@@ -117,9 +117,12 @@ final class mexcbt_client_test extends \advanced_testcase {
         $more = 'https://studylog.mexcbt.example/v2/xAPI/statements?since=2022-01-05T08%3A15%3A00.000&cursor=AbC%2Fx%3D%3D';
         $client = $this->client([
             self::token('tok-a'),
-            new Response(200, ['X-Experience-API-Version' => '1.0.3',
+            new Response(
+                200,
+                ['X-Experience-API-Version' => '1.0.3',
                 'X-Experience-API-Consistent-Through' => '2022-03-03T06:00:00.000Z'],
-                json_encode(['statements' => [['id' => 'a']], 'more' => $more])),
+                json_encode(['statements' => [['id' => 'a']], 'more' => $more])
+            ),
             new Response(200, [], json_encode(['statements' => [['id' => 'b']]])),
         ]);
 
@@ -196,7 +199,7 @@ final class mexcbt_client_test extends \advanced_testcase {
      * Time format: ISO 8601 to the millisecond, UTC [V6 p.66].
      */
     public function test_time_format(): void {
-        // Python: datetime(2022,1,5,8,15,0,tzinfo=timezone.utc).timestamp() == 1641370500.0.
+        // 1641370500 is 2022-01-05 08:15:00 UTC (checked with Python's datetime.timestamp()).
         $this->assertSame('2022-01-05T08:15:00.000', cursor::format_time(1641370500));
         $this->assertSame('2022-01-05T08:15:00.250', cursor::format_time(1641370500.25));
         $this->assertEqualsWithDelta(1646282703.051, cursor::parse_time('2022-03-03T04:45:03.051+00:00'), 0.0005);

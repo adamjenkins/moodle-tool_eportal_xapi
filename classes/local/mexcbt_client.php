@@ -95,8 +95,13 @@ class mexcbt_client {
         $response = $this->get_with_token($url, fn() => $this->tokens->get_studylog_token());
         $status = $response->getStatusCode();
         if ($status !== 200) {
-            throw new http_exception('error_studylog', $status, self::short_error($response), (string) $status,
-                self::retry_after($response));
+            throw new http_exception(
+                'error_studylog',
+                $status,
+                self::short_error($response),
+                (string) $status,
+                self::retry_after($response)
+            );
         }
         $body = json_decode((string) $response->getBody());
         if (!is_object($body) || !isset($body->statements) || !is_array($body->statements)) {
@@ -140,8 +145,13 @@ class mexcbt_client {
             return ['status' => 406, 'json' => null];
         }
         if ($status !== 200) {
-            throw new http_exception('error_metainfo', $status, self::short_error($response), (string) $status,
-                self::retry_after($response));
+            throw new http_exception(
+                'error_metainfo',
+                $status,
+                self::short_error($response),
+                (string) $status,
+                self::retry_after($response)
+            );
         }
         $json = (string) $response->getBody();
         if (!is_array(json_decode($json, true))) {

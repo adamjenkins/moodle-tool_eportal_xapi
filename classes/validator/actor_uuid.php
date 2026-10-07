@@ -46,7 +46,7 @@ class actor_uuid implements validator_interface {
         if (!is_object($actor)) {
             return 'actor_missing';
         }
-        // objectType is optional for an Agent in xAPI, but MEXCBT always sends it and the
+        // The objectType is optional for an Agent in xAPI, but MEXCBT always sends it and the
         // contract requires it (RELATIONS §5.4).
         if (($actor->objectType ?? null) !== 'Agent') {
             return 'actor_not_agent';

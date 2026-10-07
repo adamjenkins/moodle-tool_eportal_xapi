@@ -51,8 +51,12 @@ final class api {
      * @param int $limitnum 0 = no limit
      * @return statement_record[]
      */
-    public static function get_statements_for_users(array $userids, array $filters = [], int $limitfrom = 0,
-            int $limitnum = 0): array {
+    public static function get_statements_for_users(
+        array $userids,
+        array $filters = [],
+        int $limitfrom = 0,
+        int $limitnum = 0
+    ): array {
         global $DB;
         $userids = array_values(array_unique(array_map('intval', $userids)));
         if (!$userids) {
@@ -76,8 +80,15 @@ final class api {
             $where[] = 'timestamp <= :until';
             $params['until'] = (int) $filters['until'];
         }
-        $rows = $DB->get_records_select('tool_eportal_xapi_stmt', implode(' AND ', $where), $params,
-            'timestamp DESC, id DESC', self::FIELDS, $limitfrom, $limitnum);
+        $rows = $DB->get_records_select(
+            'tool_eportal_xapi_stmt',
+            implode(' AND ', $where),
+            $params,
+            'timestamp DESC, id DESC',
+            self::FIELDS,
+            $limitfrom,
+            $limitnum
+        );
         return array_values(array_map([statement_record::class, 'from_record'], $rows));
     }
 
@@ -165,8 +176,13 @@ final class api {
         [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'u');
         $params['dhash'] = sha1($deliveryid);
         $params['verb'] = $verb;
-        $rows = $DB->get_records_select('tool_eportal_xapi_stmt', "deliveryidhash = :dhash AND userid $insql AND verb = :verb",
-            $params, 'timestamp DESC, id DESC', self::FIELDS);
+        $rows = $DB->get_records_select(
+            'tool_eportal_xapi_stmt',
+            "deliveryidhash = :dhash AND userid $insql AND verb = :verb",
+            $params,
+            'timestamp DESC, id DESC',
+            self::FIELDS
+        );
         $records = [];
         foreach ($rows as $row) {
             // A sha1 collision is not a realistic risk, but compare the real value anyway.
