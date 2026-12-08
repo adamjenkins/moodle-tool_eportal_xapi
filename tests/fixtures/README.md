@@ -8,9 +8,9 @@ Copied byte-for-byte (same file names) from the suite's spec samples, which are 
 | `v6-appx8_*.json` (6 files) | 資料 8 MEXCBT が提供する xAPI ステートメントのサンプル, pp.147–155 |
 | `v6-appx9_p156-160_mexcbt-metainfo-api-response.json` | 資料 9 MEXCBT 問題メタ情報 API データサンプル, pp.156–160 |
 
-Source path: `dev-docs/gakushu-e-portal/spec-samples/` in the developer workspace (read
-2026-10-07). The same files are published in the `eportal-fixtures` repository under
-`spec/v6/`. The plugin never reads that repository at runtime.
+Copied on 2026-10-07. The same files are published in the
+[eportal-fixtures](https://github.com/adamjenkins/eportal-fixtures) repository under `spec/v6/`.
+The plugin never reads that repository at runtime.
 
 Quirks kept on purpose: the `completed` sample's `actor.account.homePage` has a trailing space,
 and the statements say `"version": "1.0.0"`. Do not "fix" them: the tests check that the

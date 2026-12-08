@@ -32,11 +32,10 @@
  * @return bool
  */
 function xmldb_tool_eportal_xapi_install(): bool {
-    // The fallback key pair, used only when mod_mexcbt is not installed
-    // (dev-docs/gakushu-e-portal/RELATIONS.md §5.1).
+    // The fallback key pair, used only when mod_mexcbt is not installed (see assertion_signer).
     \tool_eportal_xapi\local\assertion_signer::ensure_fallback_key();
 
-    // First since value: 30 days before install (RELATIONS §5.1 "initialsince").
+    // First since value: 30 days before install (the "initialsince" setting).
     if (!get_config('tool_eportal_xapi', 'initialsince')) {
         set_config(
             'initialsince',

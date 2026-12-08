@@ -19,7 +19,7 @@ namespace tool_eportal_xapi\task;
 use tool_eportal_xapi\local\metainfo;
 
 /**
- * Fetches MEXCBT question metadata for staged deliveries (RELATIONS §5.5, daily 03:15).
+ * Fetches MEXCBT question metadata for staged deliveries (daily at 03:15, db/tasks.php).
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>

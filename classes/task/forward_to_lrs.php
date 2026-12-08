@@ -19,7 +19,7 @@ namespace tool_eportal_xapi\task;
 use tool_eportal_xapi\local\forwarder;
 
 /**
- * Forwards staged statements to the LRS (RELATIONS §5.5, every 10 minutes).
+ * Forwards staged statements to the LRS (every 10 minutes, db/tasks.php).
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>

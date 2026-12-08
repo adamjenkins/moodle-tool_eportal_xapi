@@ -22,9 +22,10 @@ use Firebase\JWT\JWT;
  * Signs the RFC 7523 client assertion for the MEXCBT token endpoint.
  *
  * V6 requires the study-log client assertion to use the same RSA key pair as LTI
- * [SPEC ML-5; V6 p.60-61], so when mod_mexcbt is installed the assertion is signed by
- * \mod_mexcbt\platform::sign_client_assertion() and this plugin never holds that key
- * (dev-docs/gakushu-e-portal/RELATIONS.md §4.6, §5.1, decision D-9). Without mod_mexcbt the
+ * (V6 p.60-61), so when mod_mexcbt is installed the assertion is signed by
+ * \mod_mexcbt\platform::sign_client_assertion() and this plugin never holds that key.
+ * mod_mexcbt owns the portal's LTI platform key, so MEXCBT sees one JWKS URL for both the
+ * LTI launch and the study-log API. Without mod_mexcbt the
  * plugin falls back to its own key pair, generated at install and published at certs.php,
  * with iss = sub = $CFG->wwwroot.
  *
@@ -76,7 +77,7 @@ class assertion_signer {
     }
 
     /**
-     * Whether mod_mexcbt's platform API is installed (soft dependency, RELATIONS §0).
+     * Whether mod_mexcbt's platform API is installed (an optional dependency).
      *
      * @return bool
      */
@@ -110,7 +111,7 @@ class assertion_signer {
     /**
      * Sign a client assertion for an audience (the token endpoint URL).
      *
-     * Claims [SPEC ML-6; V6 p.61, p.64]: iss = sub = issuer, aud, iat, exp, jti.
+     * Claims (V6 p.61, p.64): iss = sub = issuer, aud, iat, exp, jti.
      *
      * @param string $audience the token endpoint URL
      * @return string compact JWS

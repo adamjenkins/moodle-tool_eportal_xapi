@@ -19,10 +19,10 @@ namespace tool_eportal_xapi\validator;
 /**
  * Requires a UUID-keyed actor carrying no other personal data.
  *
- * [SPEC X-2; V6 p.85 2.3.1.2] actor.account.homePage = the portal IRI, actor.account.name = the UUID.
- * [SPEC LRS-5; V6 p.104 4.1.4] no e-mail address or other personal data in the LRS.
+ * V6 p.85 (2.3.1.2): actor.account.homePage = the portal IRI, actor.account.name = the UUID.
+ * V6 p.104 (4.1.4): no e-mail address or other personal data in the LRS.
  * So: actor.objectType is Agent, account.name is a UUID, and there is no mbox, mbox_sha1sum,
- * openid or name (RELATIONS §5.4).
+ * openid or name (the inverse functional identifiers of xAPI 1.0.3 Data §2.4.2.3, and the name).
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
@@ -46,8 +46,8 @@ class actor_uuid implements validator_interface {
         if (!is_object($actor)) {
             return 'actor_missing';
         }
-        // The objectType is optional for an Agent in xAPI, but MEXCBT always sends it and the
-        // contract requires it (RELATIONS §5.4).
+        // The objectType is optional for an Agent in xAPI, but MEXCBT always sends it (V6 資料8,
+        // p.147-155), so a statement without it did not come from MEXCBT unchanged.
         if (($actor->objectType ?? null) !== 'Agent') {
             return 'actor_not_agent';
         }

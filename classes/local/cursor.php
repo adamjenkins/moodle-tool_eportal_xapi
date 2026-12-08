@@ -17,10 +17,12 @@
 namespace tool_eportal_xapi\local;
 
 /**
- * The polling cursor for one source (table tool_eportal_xapi_cursor, RELATIONS §5.2).
+ * The polling cursor for one source (table tool_eportal_xapi_cursor).
  *
  * The live cursor is SOURCE_LIVE; the backfill CLI uses SOURCE_BACKFILL so the live
- * cursor is never touched. moreurl is stored and replayed verbatim [SPEC ML-9].
+ * cursor is never touched. moreurl is stored and replayed verbatim (V6 p.65-69).
+ * The same table also holds the LRS forwarder's pause (forwarder::BACKOFF_SOURCE) and the
+ * hashes of UUIDs released by deleted users (released_uuids).
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
@@ -33,7 +35,7 @@ class cursor {
     /** @var string Backfill CLI cursor. */
     public const SOURCE_BACKFILL = 'mexcbt_backfill';
 
-    /** @var int Back-off unit: one scheduled run interval (30 minutes), RELATIONS §5.5. */
+    /** @var int Back-off unit: one scheduled run interval (30 minutes). */
     public const BACKOFF_UNIT = 1800;
 
     /** @var int Back-off cap (24 hours). */
@@ -112,7 +114,7 @@ class cursor {
     /**
      * Time before which a scheduled run must not call MEXCBT again (0 = no back-off).
      *
-     * On 429/5xx/network errors: skip runs for 2^failcount x 30 min, capped at 24 h (RELATIONS §5.5).
+     * On 429/5xx/network errors: skip runs for 2^failcount x 30 min, capped at 24 h.
      *
      * @return int
      */
@@ -158,7 +160,7 @@ class cursor {
 
     /**
      * Format a time as MEXCBT expects: ISO 8601 to the millisecond, UTC, e.g. 2022-01-05T08:15:00.000
-     * [SPEC ML-9; V6 p.66].
+     * (V6 p.66).
      *
      * @param int|float $time epoch seconds
      * @return string

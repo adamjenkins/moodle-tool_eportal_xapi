@@ -18,7 +18,7 @@
  * Publishes the public key of this plugin's fallback key pair as a JWKS.
  *
  * Used only when mod_mexcbt is not installed; with mod_mexcbt the study-log client assertion
- * is signed with mod_mexcbt's LTI key, published at /mod/mexcbt/certs.php (RELATIONS §5.1).
+ * is signed with mod_mexcbt's LTI key, published at /mod/mexcbt/certs.php.
  * Adapted from mod/lti/certs.php.
  *
  * @package    tool_eportal_xapi

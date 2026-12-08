@@ -17,7 +17,7 @@
 namespace tool_eportal_xapi;
 
 /**
- * One staged statement, as returned by \tool_eportal_xapi\api (RELATIONS §5.3). Read-only.
+ * One staged statement, as returned by \tool_eportal_xapi\api. Read-only.
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>

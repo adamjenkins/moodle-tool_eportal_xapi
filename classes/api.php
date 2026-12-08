@@ -20,10 +20,10 @@ use tool_eportal_xapi\local\cursor;
 use tool_eportal_xapi\local\stager;
 
 /**
- * Public read API for other plugins (report_eportal), RELATIONS §5.3.
+ * Public read API for other plugins (report_eportal).
  *
  * Raw data access only: no capability checks here. The caller checks capabilities and context
- * before calling (RELATIONS §0).
+ * before calling, and passes only user ids it is allowed to see.
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>

@@ -20,10 +20,12 @@ use tool_eportal_xapi\local\config;
 use tool_eportal_xapi\local\stager;
 
 /**
- * Deletes staged statements older than the retention period (RELATIONS §5.5, daily 03:45).
+ * Deletes staged statements older than the retention period (daily at 03:45, db/tasks.php).
  *
  * Age is measured on the statement timestamp. Pending statements are kept until they are
- * forwarded, failed or skipped, so a long LRS outage never loses data silently.
+ * forwarded, failed or skipped, so a long LRS outage never loses data silently. If LRS
+ * forwarding is switched off while statements are pending, they stay pending (and are kept)
+ * until it is switched on again.
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>

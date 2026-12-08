@@ -65,17 +65,24 @@ jobs:
           sudo locale-gen en_AU.UTF-8
           echo "NVM_DIR=$HOME/.nvm" >> $GITHUB_ENV
 
-      # The sibling repos are private. EPORTAL_CI_TOKEN is a read-only token. It goes in a masked,
-      # per-repo git header, never in a URL: moodle-plugin-ci echoes clone commands on failure.
+      # EPORTAL_CI_TOKEN (a read-only token) is needed only while the sibling repos are private;
+      # once they are public it can be removed from the repo secrets and this step clones them
+      # without it. When the secret is set, it goes in a masked, per-repo git header, never in a
+      # URL: moodle-plugin-ci echoes clone commands on failure. When it is empty (forks, or after
+      # the secret is removed), the repos are cloned anonymously.
       - name: Add sibling plugins
         run: |
-          auth=$(printf 'x-access-token:%s' "$EPORTAL_CI_TOKEN" | base64 -w0)
-          echo "::add-mask::$auth"
           for repo in moodle-ltisource_eportal moodle-mod_mexcbt; do
-            header="http.https://github.com/adamjenkins/$repo.git/.extraheader"
-            git config --global "$header" "AUTHORIZATION: basic $auth"
-            moodle-plugin-ci add-plugin "adamjenkins/$repo"
-            git config --global --unset-all "$header"
+            if [ -n "$EPORTAL_CI_TOKEN" ]; then
+              auth=$(printf 'x-access-token:%s' "$EPORTAL_CI_TOKEN" | base64 -w0)
+              echo "::add-mask::$auth"
+              header="http.https://github.com/adamjenkins/$repo.git/.extraheader"
+              git config --global "$header" "AUTHORIZATION: basic $auth"
+              moodle-plugin-ci add-plugin "adamjenkins/$repo"
+              git config --global --unset-all "$header"
+            else
+              moodle-plugin-ci add-plugin "adamjenkins/$repo"
+            fi
           done
         env:
           EPORTAL_CI_TOKEN: ${{ secrets.EPORTAL_CI_TOKEN }}

@@ -19,7 +19,7 @@ namespace tool_eportal_xapi\task;
 use tool_eportal_xapi\local\sync;
 
 /**
- * Polls the MEXCBT study-log API (RELATIONS §5.5, every 30 minutes).
+ * Polls the MEXCBT study-log API (every 30 minutes, db/tasks.php).
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>

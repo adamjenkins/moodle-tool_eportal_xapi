@@ -18,7 +18,7 @@ namespace tool_eportal_xapi\local;
 
 /**
  * Fetches MEXCBT question metadata (getMetaInfo) for deliveries seen in the staging table
- * [SPEC ML-10]. Results land in tool_eportal_xapi_meta; 406 (not public) is stored too, so
+ * (V6 p.70-77). Results land in tool_eportal_xapi_meta; 406 (not public) is stored too, so
  * it is not asked again until REFRESH has passed.
  *
  * @package    tool_eportal_xapi

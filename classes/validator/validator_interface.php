@@ -17,7 +17,7 @@
 namespace tool_eportal_xapi\validator;
 
 /**
- * A statement validator (RELATIONS §5.4: the hook for future MEXT xAPI profiles).
+ * A statement validator: the hook for future MEXT xAPI profiles.
  *
  * Validators run when a statement is staged and again before it is forwarded. A statement
  * that fails any validator is staged with forwardstatus = 3 (skipped) and never forwarded.

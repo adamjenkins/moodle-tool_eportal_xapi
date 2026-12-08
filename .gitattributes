@@ -1,5 +1,6 @@
-# Keep developer-only files out of release archives (git archive).
+# Keep developer-only files out of release archives (git archive). The tests stay in the
+# package: Moodle Plugins directory reviewers and site admins run them.
 /.gitattributes export-ignore
-/tests export-ignore
+/.gitignore export-ignore
 * text=auto eol=lf
 *.json text eol=lf
