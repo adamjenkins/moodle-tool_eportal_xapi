@@ -27,3 +27,11 @@ a13398c204a0c363baf3a13076293fed0a0ccc420ae0aa0eb20c32086a82bd39  v6-appx8_p151-
 5459857f73d5ee6a052e666e4d6b3ff17d7e817077d0c3057eb9b907baa30bf1  v6-appx8_p154-155_xapi_viewed.json
 d89f4775321c3fd30f03197d5ba48d7f770465a4e5688cdddfcbd909f167e8ae  v6-appx9_p156-160_mexcbt-metainfo-api-response.json
 ```
+
+## Source and licence
+
+The `v6-*` files are copied from 初等中等教育におけるシステム間連携のための相互運用標準モデル Ver. 6.00
+(一般社団法人 ICT CONNECT 21, 2026-03-27), prepared under contract to 文部科学省 and published on its
+教育データ標準 page: <https://www.mext.go.jp/a_menu/other/data_00001.htm>. PDF:
+<https://ictconnect21.jp/ict/wp-content/uploads/2026/03/PSE_interoperability_standard_V6p00.pdf>.
+They are used here as conformance-test data and are not covered by this repository's GPL licence.
