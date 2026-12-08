@@ -46,7 +46,7 @@ final class lrs_client_test extends \advanced_testcase {
         parent::setUp();
         $this->resetAfterTest();
         lrs_client::reset_cache();
-        set_config('lrs_endpoint', 'http://lrs.example/xapi/', 'tool_eportal_xapi');
+        set_config('lrs_endpoint', 'https://lrs.example/xapi/', 'tool_eportal_xapi');
         set_config('lrs_authtype', 'basic', 'tool_eportal_xapi');
         set_config('lrs_username', 'moodle', 'tool_eportal_xapi');
         set_config('lrs_password', 'change-me', 'tool_eportal_xapi');
@@ -111,7 +111,7 @@ final class lrs_client_test extends \advanced_testcase {
         $this->assertCount(1, $this->history);
         $request = $this->history[0]['request'];
         $this->assertSame('POST', $request->getMethod());
-        $this->assertSame('http://lrs.example/xapi/statements', (string) $request->getUri());
+        $this->assertSame('https://lrs.example/xapi/statements', (string) $request->getUri());
         $this->assertSame('1.0.3', $request->getHeaderLine('X-Experience-API-Version'));
         $this->assertSame('Basic ' . base64_encode('moodle:change-me'), $request->getHeaderLine('Authorization'));
         $this->assertCount(2, json_decode((string) $request->getBody()));
@@ -130,7 +130,7 @@ final class lrs_client_test extends \advanced_testcase {
         $put = $this->history[1]['request'];
         $this->assertSame('PUT', $put->getMethod());
         $this->assertSame(
-            'http://lrs.example/xapi/statements?statementId=11111111-2222-4333-8444-555555555551',
+            'https://lrs.example/xapi/statements?statementId=11111111-2222-4333-8444-555555555551',
             (string) $put->getUri()
         );
     }
@@ -165,7 +165,7 @@ final class lrs_client_test extends \advanced_testcase {
      */
     public function test_oauth2(): void {
         set_config('lrs_authtype', 'oauth2', 'tool_eportal_xapi');
-        set_config('lrs_tokenurl', 'http://lrs.example/oauth/token', 'tool_eportal_xapi');
+        set_config('lrs_tokenurl', 'https://lrs.example/oauth/token', 'tool_eportal_xapi');
         set_config('lrs_clientid', 'moodle', 'tool_eportal_xapi');
         set_config('lrs_clientsecret', 's3cret', 'tool_eportal_xapi');
         set_config('lrs_scope', 'statements/write', 'tool_eportal_xapi');
@@ -179,7 +179,7 @@ final class lrs_client_test extends \advanced_testcase {
         $this->assertCount(2, $results);
 
         $token = $this->history[0]['request'];
-        $this->assertSame('http://lrs.example/oauth/token', (string) $token->getUri());
+        $this->assertSame('https://lrs.example/oauth/token', (string) $token->getUri());
         $this->assertSame('Basic ' . base64_encode('moodle:s3cret'), $token->getHeaderLine('Authorization'));
         parse_str((string) $token->getBody(), $form);
         $this->assertSame('client_credentials', $form['grant_type']);
@@ -217,7 +217,8 @@ final class lrs_client_test extends \advanced_testcase {
     }
 
     /**
-     * A transient LRS failure leaves statements pending with an attempt counted.
+     * A transient LRS failure leaves statements pending, with no attempt counted against them:
+     * the failure belongs to the run, not to the statements.
      */
     public function test_forwarder_transient_failure(): void {
         global $DB;
@@ -230,9 +231,76 @@ final class lrs_client_test extends \advanced_testcase {
         http_factory::set_handler_for_testing($this->stack([new Response(500)]));
         $result = (new forwarder())->run();
         $this->assertSame('failed', $result->status);
+        $this->assertNotEmpty($result->error);
         $row = $DB->get_record('tool_eportal_xapi_stmt', ['id' => $row->id]);
         $this->assertEquals(stager::STATUS_PENDING, $row->forwardstatus);
-        $this->assertEquals(1, $row->forwardattempts);
-        $this->assertNotEmpty($row->lasterror);
+        $this->assertEquals(0, $row->forwardattempts);
+    }
+
+    /**
+     * Many failed runs (an LRS outage, an expired secret) never turn pending statements into
+     * failed ones: they wait for the LRS to come back.
+     */
+    public function test_forwarder_failed_runs_keep_statements_pending(): void {
+        global $DB;
+        set_config('enabled', 1, 'tool_eportal_xapi');
+        set_config('lrs_enabled', 1, 'tool_eportal_xapi');
+        /** @var \tool_eportal_xapi_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('tool_eportal_xapi');
+        $row = $generator->create_statement([]);
+
+        for ($run = 0; $run < 12; $run++) {
+            // A later cron run, after any pause from the previous failure has passed.
+            $DB->delete_records('tool_eportal_xapi_cursor', ['source' => 'lrs']);
+            $response = $run % 2 ? new Response(401) : new Response(503);
+            http_factory::set_handler_for_testing($this->stack([$response]));
+            $result = (new forwarder())->run();
+            $this->assertSame('failed', $result->status);
+            $this->assertCount(1, $this->history);
+        }
+        $row = $DB->get_record('tool_eportal_xapi_stmt', ['id' => $row->id]);
+        $this->assertEquals(stager::STATUS_PENDING, $row->forwardstatus);
+        $this->assertEquals(0, $row->forwardattempts);
+    }
+
+    /**
+     * After a failed run the forwarder pauses, for at least as long as the LRS's Retry-After asks.
+     */
+    public function test_forwarder_backs_off_and_honours_retry_after(): void {
+        set_config('enabled', 1, 'tool_eportal_xapi');
+        set_config('lrs_enabled', 1, 'tool_eportal_xapi');
+        /** @var \tool_eportal_xapi_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('tool_eportal_xapi');
+        $generator->create_statement([]);
+
+        http_factory::set_handler_for_testing($this->stack([
+            new Response(503, ['Retry-After' => '7200']),
+            new Response(200, [], '[]'),
+        ]));
+        $this->assertSame('failed', (new forwarder())->run()->status);
+
+        // The next scheduled run sends nothing.
+        $this->assertSame('backoff', (new forwarder())->run()->status);
+        $this->assertCount(1, $this->history);
+
+        // The pause lasts at least the two hours the LRS asked for.
+        $pause = \tool_eportal_xapi\local\cursor::find('lrs');
+        $this->assertNotNull($pause);
+        $this->assertGreaterThanOrEqual(time() + 7200 - 60, \tool_eportal_xapi\local\cursor::parse_time($pause->record->since));
+    }
+
+    /**
+     * An http:// LRS endpoint on a non-local host is refused before anything is sent.
+     */
+    public function test_insecure_endpoint_refused(): void {
+        set_config('lrs_endpoint', 'http://lrs.example/xapi/', 'tool_eportal_xapi');
+        $client = $this->client([new Response(200, [], '[]')]);
+        try {
+            $client->send(self::statements());
+            $this->fail('Expected an http_exception');
+        } catch (http_exception $e) {
+            $this->assertSame('insecure_url', $e->errorcode2);
+        }
+        $this->assertCount(0, $this->history);
     }
 }

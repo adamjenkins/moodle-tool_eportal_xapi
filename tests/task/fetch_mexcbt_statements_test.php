@@ -181,6 +181,33 @@ final class fetch_mexcbt_statements_test extends \advanced_testcase {
     }
 
     /**
+     * A "more" URL on another host is not followed: the page already read is kept, the bad URL
+     * is dropped from the cursor and the run is recorded as failed.
+     */
+    public function test_more_on_other_host_not_followed(): void {
+        global $DB;
+        [$page1, $page2] = self::pages();
+        $foreign = 'https://attacker.example/v2/xAPI/statements?cursor=Zz%2B1';
+        $this->respond([
+            new Response(200, [], '{"access_token":"tok"}'),
+            new Response(200, [], json_encode(['statements' => $page1, 'more' => $foreign])),
+            new Response(200, [], json_encode(['statements' => $page2])),
+        ]);
+        $result = (new sync())->run_live();
+
+        // Token and page 1 only: nothing was sent to the other host.
+        $this->assertCount(2, $this->history);
+        foreach ($this->history as $entry) {
+            $this->assertNotSame('attacker.example', $entry['request']->getUri()->getHost());
+        }
+        $this->assertSame('failed', $result->status);
+        $this->assertSame(3, $DB->count_records('tool_eportal_xapi_stmt'));
+        $cursor = cursor::find(cursor::SOURCE_LIVE);
+        $this->assertNull($cursor->record->moreurl);
+        $this->assertStringContainsString('more_host_mismatch', (string) $cursor->record->lasterror);
+    }
+
+    /**
      * Disabled: nothing happens.
      */
     public function test_disabled(): void {

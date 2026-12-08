@@ -57,10 +57,37 @@ final class provider_test extends provider_testcase {
      */
     public function test_get_metadata(): void {
         $items = provider::get_metadata(new \core_privacy\local\metadata\collection('tool_eportal_xapi'))->get_collection();
-        $names = array_map(fn($i) => $i->get_name(), $items);
-        $this->assertContains('tool_eportal_xapi_stmt', $names);
-        $this->assertContains('mexcbt_studylog', $names);
-        $this->assertContains('lrs', $names);
+        $byname = [];
+        foreach ($items as $item) {
+            $byname[$item->get_name()] = $item;
+        }
+        $this->assertArrayHasKey('tool_eportal_xapi_stmt', $byname);
+        $this->assertArrayHasKey('mexcbt_studylog', $byname);
+        $this->assertArrayHasKey('lrs', $byname);
+
+        // Every stored column that is about the learner is declared.
+        $fields = array_keys($byname['tool_eportal_xapi_stmt']->get_privacy_fields());
+        $expected = ['statementid', 'actoruuid', 'actorhomepage', 'userid', 'verb', 'objectid', 'deliveryid',
+            'parentid', 'success', 'completion', 'scoreraw', 'scoremax', 'scorescaled', 'response', 'timestamp',
+            'timestampraw', 'stored', 'statement', 'timefetched', 'forwardstatus', 'timeforwarded', 'lasterror'];
+        foreach ($expected as $field) {
+            $this->assertContains($field, $fields);
+        }
+
+        // What is forwarded to the LRS includes the statement's time and context.
+        $fields = array_keys($byname['lrs']->get_privacy_fields());
+        foreach (['actoruuid', 'verb', 'object', 'result', 'context', 'timestamp'] as $field) {
+            $this->assertContains($field, $fields);
+        }
+
+        // Every description is a real string.
+        $strings = get_string_manager();
+        foreach ($byname as $item) {
+            $this->assertTrue($strings->string_exists($item->get_summary(), 'tool_eportal_xapi'));
+            foreach ($item->get_privacy_fields() as $identifier) {
+                $this->assertTrue($strings->string_exists($identifier, 'tool_eportal_xapi'), $identifier);
+            }
+        }
     }
 
     /**

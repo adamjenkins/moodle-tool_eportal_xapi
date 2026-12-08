@@ -182,4 +182,32 @@ final class stager_test extends \advanced_testcase {
         $this->assertEquals($user->id, $row->userid);
         $this->assertSame(api::VERB_ANSWERED, $row->verb);
     }
+
+    /**
+     * When more UUIDs are unresolved than one run looks up, the newest are tried first, so UUIDs
+     * that never resolve (learners not on this site) cannot block the ones that do.
+     */
+    public function test_link_newest_uuids_first(): void {
+        global $DB;
+        $this->resetAfterTest();
+        if (!\tool_eportal_xapi\local\identity_bridge::available()) {
+            $this->markTestSkipped('ltisource_eportal is not installed: UUID mapping needs its identity API.');
+        }
+        /** @var \tool_eportal_xapi_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('tool_eportal_xapi');
+        // Three UUIDs nobody on this site has, staged first (they also sort first).
+        foreach ([1, 2, 3] as $n) {
+            $generator->create_statement(['actoruuid' => sprintf('00000000-0000-4000-8000-%012d', $n)]);
+        }
+        // A newer statement whose UUID is mapped to a user only after it was staged.
+        $uuid = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+        $row = $generator->create_statement(['actoruuid' => $uuid]);
+        $this->assertNull($DB->get_field('tool_eportal_xapi_stmt', 'userid', ['id' => $row->id]));
+        $user = $this->getDataGenerator()->create_user();
+        \ltisource_eportal\identity::assign_uuid((int) $user->id, $uuid, \ltisource_eportal\identity::SOURCE_ROSTER);
+        \tool_eportal_xapi\local\identity_bridge::reset_cache();
+
+        $this->assertSame(1, stager::link_unresolved_users(2));
+        $this->assertEquals($user->id, $DB->get_field('tool_eportal_xapi_stmt', 'userid', ['id' => $row->id]));
+    }
 }

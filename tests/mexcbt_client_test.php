@@ -224,4 +224,74 @@ final class mexcbt_client_test extends \advanced_testcase {
         $result = $client->fetch_metainfo('http://cbt.mock.local/tao.rdf#hidden');
         $this->assertSame(['status' => 406, 'json' => null], $result);
     }
+
+    /**
+     * Data for test_more_url_pinned: URLs on another scheme, host or port than the study-log URL.
+     *
+     * @return array
+     */
+    public static function foreign_url_provider(): array {
+        return [
+            'other host' => ['https://attacker.example/v2/xAPI/statements?cursor=abc'],
+            'http downgrade' => ['http://studylog.mexcbt.example/v2/xAPI/statements?cursor=abc'],
+            'other port' => ['https://studylog.mexcbt.example:8443/v2/xAPI/statements?cursor=abc'],
+        ];
+    }
+
+    /**
+     * A page URL (such as a "more" URL from the response) on another scheme, host or port than
+     * the configured study-log URL is never requested, so the Bearer token cannot leak.
+     *
+     * @param string $url
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('foreign_url_provider')]
+    public function test_more_url_pinned(string $url): void {
+        $client = $this->client([self::token(), new Response(200, [], '{"statements":[]}')]);
+        try {
+            $client->fetch_page($url);
+            $this->fail('Expected an http_exception');
+        } catch (http_exception $e) {
+            $this->assertSame('more_host_mismatch', $e->errorcode2);
+        }
+        $this->assertCount(0, $this->history);
+    }
+
+    /**
+     * An http:// study-log URL is refused (tokens would travel in clear text); localhost is allowed
+     * for the test mocks.
+     */
+    public function test_insecure_studylog_url_refused(): void {
+        $client = $this->client([]);
+        set_config('mexcbt_studylogurl', 'http://studylog.mexcbt.example/v2/xAPI/statements', 'tool_eportal_xapi');
+        try {
+            $client->build_first_url('2022-01-05T08:15:00.000');
+            $this->fail('Expected an http_exception');
+        } catch (http_exception $e) {
+            $this->assertSame('insecure_url', $e->errorcode2);
+        }
+
+        set_config('mexcbt_studylogurl', 'http://127.0.0.1:8301/v2/xAPI/statements', 'tool_eportal_xapi');
+        $url = $client->build_first_url('2022-01-05T08:15:00.000');
+        $this->assertStringStartsWith('http://127.0.0.1:8301/v2/xAPI/statements?', $url);
+    }
+
+    /**
+     * A network error on the metadata API is reported as a metadata error, not a study-log one.
+     */
+    public function test_metainfo_network_error_message(): void {
+        $client = $this->client([
+            self::token(),
+            new \GuzzleHttp\Exception\ConnectException(
+                'Connection refused',
+                new \GuzzleHttp\Psr7\Request('GET', 'https://meta.mexcbt.example/mjk/apis/getMetaInfo')
+            ),
+        ]);
+        try {
+            $client->fetch_metainfo('http://cbt.mock.local/tao.rdf#i0001');
+            $this->fail('Expected an http_exception');
+        } catch (http_exception $e) {
+            $this->assertSame('error_metainfo', $e->errorcode);
+            $this->assertSame(0, $e->httpstatus);
+        }
+    }
 }
