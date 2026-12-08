@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Admin settings (dev-docs/gakushu-e-portal/RELATIONS.md §5.1) and the monitoring page.
+ * Admin settings and the monitoring page.
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
@@ -56,7 +56,7 @@ if ($hassiteconfig) {
         new lang_string('settings_mexcbt', 'tool_eportal_xapi'),
         new lang_string('settings_mexcbt_desc', 'tool_eportal_xapi')
     ));
-    $settings->add(new admin_setting_configtext(
+    $settings->add(new \tool_eportal_xapi\admin\setting_secureurl(
         'tool_eportal_xapi/mexcbt_tokenurl',
         new lang_string('mexcbt_tokenurl', 'tool_eportal_xapi'),
         new lang_string('mexcbt_tokenurl_desc', 'tool_eportal_xapi'),
@@ -72,7 +72,7 @@ if ($hassiteconfig) {
         PARAM_RAW_TRIMMED,
         30
     ));
-    $settings->add(new admin_setting_configtext(
+    $settings->add(new \tool_eportal_xapi\admin\setting_secureurl(
         'tool_eportal_xapi/mexcbt_studylogurl',
         new lang_string('mexcbt_studylogurl', 'tool_eportal_xapi'),
         new lang_string('mexcbt_studylogurl_desc', 'tool_eportal_xapi'),
@@ -80,7 +80,7 @@ if ($hassiteconfig) {
         PARAM_URL,
         60
     ));
-    $settings->add(new admin_setting_configtext(
+    $settings->add(new \tool_eportal_xapi\admin\setting_secureurl(
         'tool_eportal_xapi/mexcbt_metainfourl',
         new lang_string('mexcbt_metainfourl', 'tool_eportal_xapi'),
         new lang_string('mexcbt_metainfourl_desc', 'tool_eportal_xapi'),
@@ -139,7 +139,7 @@ if ($hassiteconfig) {
         new lang_string('lrs_enabled_desc', 'tool_eportal_xapi'),
         0
     ));
-    $settings->add(new admin_setting_configtext(
+    $settings->add(new \tool_eportal_xapi\admin\setting_secureurl(
         'tool_eportal_xapi/lrs_endpoint',
         new lang_string('lrs_endpoint', 'tool_eportal_xapi'),
         new lang_string('lrs_endpoint_desc', 'tool_eportal_xapi'),
@@ -171,7 +171,7 @@ if ($hassiteconfig) {
         new lang_string('lrs_password_desc', 'tool_eportal_xapi'),
         ''
     ));
-    $settings->add(new admin_setting_configtext(
+    $settings->add(new \tool_eportal_xapi\admin\setting_secureurl(
         'tool_eportal_xapi/lrs_tokenurl',
         new lang_string('lrs_tokenurl', 'tool_eportal_xapi'),
         new lang_string('lrs_tokenurl_desc', 'tool_eportal_xapi'),

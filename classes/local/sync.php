@@ -23,14 +23,18 @@ use tool_eportal_xapi\event\sync_failed;
  * Polls the MEXCBT study-log API and stages what it returns.
  *
  * Paging: the first request carries since (inclusive) and limit; every following request is the
- * previous response's "more" URL, used verbatim [SPEC ML-9]. A pending "more" URL is saved on the
- * cursor after every page, so an interrupted run resumes where it stopped.
+ * previous response's "more" URL, used verbatim (V6 p.65-69). A pending "more" URL is saved on the
+ * cursor after every page, so an interrupted run resumes where it stopped. A "more" URL on another
+ * scheme, host or port than the study-log URL is dropped (see mexcbt_client).
  *
  * Advancing since (OPEN: V6 does not say which statement time since filters on): when the chain
  * ends, since moves to the newest stored-or-timestamp value seen, but no later than the
  * X-Experience-API-Consistent-Through header, minus OVERLAP. Re-reading the overlap is cheap
- * because staging de-duplicates by statement id, and it covers the hours-long conversion lag
- * [SPEC ML-3]. since never moves backwards.
+ * because staging de-duplicates by statement id, and it covers the conversion lag: V6 p.60 says
+ * study logs become available some hours after the test. since never moves backwards.
+ *
+ * Each source (live, backfill) runs under its own lock, so the scheduled task, "run now" and the
+ * CLI scripts never drain the same cursor at the same time.
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
@@ -42,6 +46,9 @@ class sync {
 
     /** @var int Default maximum pages per scheduled run. */
     public const MAX_PAGES = 50;
+
+    /** @var string Lock type for \core\lock\lock_config::get_lock_factory(). */
+    public const LOCK_TYPE = 'tool_eportal_xapi';
 
     /** @var mexcbt_client */
     private mexcbt_client $client;
@@ -65,7 +72,7 @@ class sync {
      *
      * @param bool $force ignore the back-off window
      * @param int $maxpages
-     * @return \stdClass result: status (ok|disabled|backoff|failed), pages, received, staged,
+     * @return \stdClass result: status (ok|disabled|backoff|locked|failed), pages, received, staged,
      *     duplicates, invalid, rejected, linked, httpstatus, error
      */
     public function run_live(bool $force = false, int $maxpages = self::MAX_PAGES): \stdClass {
@@ -74,13 +81,22 @@ class sync {
             $result->status = 'disabled';
             return $result;
         }
-        $cursor = cursor::load(cursor::SOURCE_LIVE);
-        if (!$force && $cursor->get_backoff_until() > time()) {
-            $result->status = 'backoff';
+        $lock = self::get_lock(cursor::SOURCE_LIVE);
+        if (!$lock) {
+            $result->status = 'locked';
             return $result;
         }
-        $this->drain($cursor, null, $maxpages, true, $result);
-        $result->linked = stager::link_unresolved_users();
+        try {
+            $cursor = cursor::load(cursor::SOURCE_LIVE);
+            if (!$force && $cursor->get_backoff_until() > time()) {
+                $result->status = 'backoff';
+                return $result;
+            }
+            $this->drain($cursor, null, $maxpages, true, $result);
+            $result->linked = stager::link_unresolved_users();
+        } finally {
+            $lock->release();
+        }
         $this->trigger_event($result, cursor::SOURCE_LIVE);
         return $result;
     }
@@ -92,26 +108,46 @@ class sync {
      * @param string|null $until ISO 8601, inclusive
      * @param bool $resume continue a previous interrupted backfill (its saved "more" URL)
      * @param callable|null $progress called with the result after every page
-     * @return \stdClass result as run_live()
+     * @return \stdClass result as run_live() (status locked when another backfill is running)
      */
     public function run_backfill(string $since, ?string $until, bool $resume = false, ?callable $progress = null): \stdClass {
         $result = self::new_result();
-        if (!$resume) {
-            cursor::delete(cursor::SOURCE_BACKFILL);
+        $lock = self::get_lock(cursor::SOURCE_BACKFILL);
+        if (!$lock) {
+            $result->status = 'locked';
+            return $result;
         }
-        $cursor = cursor::load(cursor::SOURCE_BACKFILL, $since);
-        if (!$resume) {
-            $cursor->record->since = $since;
-            $cursor->record->moreurl = null;
-            $cursor->save();
+        try {
+            if (!$resume) {
+                cursor::delete(cursor::SOURCE_BACKFILL);
+            }
+            $cursor = cursor::load(cursor::SOURCE_BACKFILL, $since);
+            if (!$resume) {
+                $cursor->record->since = $since;
+                $cursor->record->moreurl = null;
+                $cursor->save();
+            }
+            $this->drain($cursor, $until, PHP_INT_MAX, false, $result, $progress);
+            if ($result->status === 'ok') {
+                cursor::delete(cursor::SOURCE_BACKFILL);
+            }
+            $result->linked = stager::link_unresolved_users();
+        } finally {
+            $lock->release();
         }
-        $this->drain($cursor, $until, PHP_INT_MAX, false, $result, $progress);
-        if ($result->status === 'ok') {
-            cursor::delete(cursor::SOURCE_BACKFILL);
-        }
-        $result->linked = stager::link_unresolved_users();
         $this->trigger_event($result, cursor::SOURCE_BACKFILL);
         return $result;
+    }
+
+    /**
+     * Try to take the lock for one source without waiting.
+     *
+     * @param string $source a cursor source, or 'forward' for the LRS forwarder
+     * @return \core\lock\lock|false
+     */
+    public static function get_lock(string $source): \core\lock\lock|false {
+        $factory = \core\lock\lock_config::get_lock_factory(self::LOCK_TYPE);
+        return $factory->get_lock($source, 0);
     }
 
     /**
@@ -143,8 +179,9 @@ class sync {
                 try {
                     $page = $this->client->fetch_page($url);
                 } catch (http_exception $e) {
-                    if ($usingmore && in_array($e->httpstatus, [400, 404], true)) {
-                        // A stale "more" URL: drop it; the next run restarts from since.
+                    $stale = in_array($e->httpstatus, [400, 404], true) || $e->errorcode2 === 'more_host_mismatch';
+                    if ($usingmore && $stale) {
+                        // A stale or foreign "more" URL: drop it; the next run restarts from since.
                         $cursor->record->moreurl = null;
                         $cursor->save();
                     }
@@ -215,7 +252,6 @@ class sync {
      * @return void
      */
     private function trigger_event(\stdClass $result, string $source): void {
-        $context = \core\context\system::instance();
         if ($result->status === 'failed') {
             sync_failed::create([
                 'other' => ['source' => $source, 'httpstatus' => (int) $result->httpstatus],

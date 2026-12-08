@@ -20,11 +20,12 @@ use core\http_client;
 use Psr\Http\Message\ResponseInterface;
 
 /**
- * xAPI 1.0.3 client for the LRS: POSTs statement batches [SPEC X-1, LRS-3].
+ * xAPI 1.0.3 client for the LRS: POSTs statement batches (V6 p.43, p.80; xAPI 1.0.3 Communication §2.1).
  *
- * Auth: OAuth 2.0 client credentials (client_secret_basic) [SPEC LRS-3 MUST], or HTTP Basic for
- * LRS stubs. Only the Statement resource is ever written: never State, Agents, Activities or
- * profiles [SPEC LRS-5].
+ * Auth: OAuth 2.0 client credentials (client_secret_basic), which the standard model requires
+ * between the portal and the LRS (V6 p.102, 4.1.2), or HTTP Basic for LRS stubs. Only the
+ * Statement resource is ever written: never State, Agents, Activities or profiles (V6 p.104,
+ * 4.1.4). The endpoint and token URLs must be https (http only for localhost).
  *
  * Batch handling: 200 = every statement stored. 400 or 409 on a batch = fall back to one PUT per
  * statement so a single bad or already-stored statement cannot block the rest. On a PUT,
@@ -64,6 +65,7 @@ class lrs_client {
         if ($base === '') {
             throw new http_exception('error_notconfigured', 0, 'lrs_endpoint', 'notconfigured');
         }
+        config::require_secure_url($base, 'lrs_endpoint');
         return rtrim($base, '/') . '/statements';
     }
 
@@ -185,6 +187,7 @@ class lrs_client {
         if ($url === '' || $clientid === '') {
             throw new http_exception('error_notconfigured', 0, 'lrs_tokenurl', 'notconfigured');
         }
+        config::require_secure_url($url, 'lrs_tokenurl');
         $form = ['grant_type' => 'client_credentials'];
         $scope = trim((string) config::get('lrs_scope', ''));
         if ($scope !== '') {

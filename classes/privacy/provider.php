@@ -26,7 +26,7 @@ use core_privacy\local\request\writer;
 use tool_eportal_xapi\local\identity_bridge;
 
 /**
- * Privacy provider: MEXCBT study-log statements are personal data (TASKLIST Plugin 4).
+ * Privacy provider: MEXCBT study-log statements are personal data.
  *
  * Statements are stored per user and exported in the user context. A user's statements are
  * found by userid and, when ltisource_eportal is installed, also by the user's UUID
@@ -47,19 +47,17 @@ class provider implements
      * @return collection
      */
     public static function get_metadata(collection $collection): collection {
-        $collection->add_database_table('tool_eportal_xapi_stmt', [
-            'userid' => 'privacy:metadata:tool_eportal_xapi_stmt:userid',
-            'actoruuid' => 'privacy:metadata:tool_eportal_xapi_stmt:actoruuid',
-            'verb' => 'privacy:metadata:tool_eportal_xapi_stmt:verb',
-            'objectid' => 'privacy:metadata:tool_eportal_xapi_stmt:objectid',
-            'deliveryid' => 'privacy:metadata:tool_eportal_xapi_stmt:deliveryid',
-            'success' => 'privacy:metadata:tool_eportal_xapi_stmt:success',
-            'completion' => 'privacy:metadata:tool_eportal_xapi_stmt:completion',
-            'scoreraw' => 'privacy:metadata:tool_eportal_xapi_stmt:scoreraw',
-            'response' => 'privacy:metadata:tool_eportal_xapi_stmt:response',
-            'timestamp' => 'privacy:metadata:tool_eportal_xapi_stmt:timestamp',
-            'statement' => 'privacy:metadata:tool_eportal_xapi_stmt:statement',
-        ], 'privacy:metadata:tool_eportal_xapi_stmt');
+        $fields = [];
+        foreach (
+            [
+                'statementid', 'actoruuid', 'actorhomepage', 'userid', 'verb', 'objectid', 'deliveryid', 'parentid',
+                'success', 'completion', 'scoreraw', 'scoremax', 'scorescaled', 'response', 'timestamp', 'timestampraw',
+                'stored', 'statement', 'timefetched', 'forwardstatus', 'timeforwarded', 'lasterror',
+            ] as $field
+        ) {
+            $fields[$field] = 'privacy:metadata:tool_eportal_xapi_stmt:' . $field;
+        }
+        $collection->add_database_table('tool_eportal_xapi_stmt', $fields, 'privacy:metadata:tool_eportal_xapi_stmt');
 
         $collection->add_external_location_link('mexcbt_studylog', [
             'actoruuid' => 'privacy:metadata:mexcbt_studylog:actoruuid',
@@ -71,6 +69,8 @@ class provider implements
             'verb' => 'privacy:metadata:lrs:verb',
             'object' => 'privacy:metadata:lrs:object',
             'result' => 'privacy:metadata:lrs:result',
+            'context' => 'privacy:metadata:lrs:context',
+            'timestamp' => 'privacy:metadata:lrs:timestamp',
         ], 'privacy:metadata:lrs');
 
         return $collection;

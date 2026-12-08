@@ -22,15 +22,17 @@ use tool_eportal_xapi\validator\registry;
 /**
  * Parses statements and stores them in tool_eportal_xapi_stmt, de-duplicated by statement id.
  *
- * Column extraction follows RELATIONS §5.2. The unique index on statementid gives
- * insert-or-ignore semantics: a statement already staged is counted as a duplicate.
+ * Each row keeps the columns reports need (actor UUID, verb, object, deliveryId, parent, result,
+ * timestamp) beside the statement JSON. The unique index on statementid gives insert-or-ignore
+ * semantics: a statement already staged is counted as a duplicate. A statement of a deleted user
+ * (see released_uuids) dated up to the deletion is not staged again.
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class stager {
-    /** @var string MEXCBT deliveryId context extension [V6 資料8]. */
+    /** @var string MEXCBT deliveryId context extension (V6 資料8, p.147-155). */
     public const EXT_DELIVERYID = 'https://mexcbt.mext.go.jp/deliveryId';
 
     /** @var int Forward status: waiting for the LRS forwarder. */
@@ -66,12 +68,13 @@ class stager {
      * @param \stdClass[] $statements
      * @param string $source
      * @param int|null $forceuserid set userid directly (test generator); null = resolve from the UUID
-     * @return \stdClass counts: received, staged, duplicates, invalid, rejected; plus maxtime (float|null)
+     * @return \stdClass counts: received, staged, duplicates, invalid, rejected, released (statements
+     *     of deleted users, dropped); plus maxtime (float|null)
      */
     public function stage(array $statements, string $source = self::SOURCE_MEXCBT, ?int $forceuserid = null): \stdClass {
         global $DB;
         $result = (object) ['received' => count($statements), 'staged' => 0, 'duplicates' => 0, 'invalid' => 0,
-            'rejected' => 0, 'maxtime' => null, 'ids' => []];
+            'rejected' => 0, 'released' => 0, 'maxtime' => null, 'ids' => []];
         $parsed = [];
         foreach ($statements as $statement) {
             if (!is_object($statement)) {
@@ -102,6 +105,14 @@ class stager {
             foreach (array_keys($existing) as $id) {
                 unset($parsed[$id]);
                 $result->duplicates++;
+            }
+        }
+        // Statements of deleted users, up to the deletion, are not staged again.
+        $released = released_uuids::released_at(array_column($parsed, 'actoruuid'));
+        foreach ($parsed as $id => $record) {
+            if (isset($released[$record->actoruuid]) && $record->timestamp <= $released[$record->actoruuid]) {
+                unset($parsed[$id]);
+                $result->released++;
             }
         }
         $lrsenabled = config::lrs_enabled();
@@ -234,6 +245,9 @@ class stager {
      * Fill userid on rows staged before their UUID was known (ltisource_eportal installed
      * later, or the roster imported after the test).
      *
+     * The UUIDs with the newest rows are looked up first, so UUIDs that never resolve (learners
+     * not on this site) cannot use up every run. UUIDs released by deleted users are skipped.
+     *
      * @param int $limit maximum number of distinct UUIDs to look up
      * @return int rows updated
      */
@@ -243,13 +257,21 @@ class stager {
             return 0;
         }
         $uuids = array_keys($DB->get_records_sql(
-            "SELECT DISTINCT actoruuid FROM {tool_eportal_xapi_stmt} WHERE userid IS NULL AND actoruuid <> ''",
+            "SELECT actoruuid, MAX(id) AS newestid
+               FROM {tool_eportal_xapi_stmt}
+              WHERE userid IS NULL AND actoruuid <> ''
+           GROUP BY actoruuid
+           ORDER BY MAX(id) DESC",
             [],
             0,
             $limit
         ));
+        $released = released_uuids::released_at($uuids);
         $updated = 0;
         foreach ($uuids as $uuid) {
+            if (isset($released[$uuid])) {
+                continue;
+            }
             $userid = identity_bridge::find_userid($uuid);
             if ($userid) {
                 $count = $DB->count_records_select('tool_eportal_xapi_stmt', 'actoruuid = ? AND userid IS NULL', [$uuid]);

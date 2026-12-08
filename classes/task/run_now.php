@@ -20,7 +20,9 @@ use tool_eportal_xapi\local\forwarder;
 use tool_eportal_xapi\local\sync;
 
 /**
- * "Run now" from the monitoring page: one fetch (ignoring back-off) and/or one forward run.
+ * "Run now" from the monitoring page: one fetch and/or one forward run, both ignoring the pause
+ * after errors. A run already in progress (scheduled task or CLI) holds the lock, and this one
+ * then reports "locked" and does nothing.
  *
  * Custom data: {what: 'fetch' | 'forward' | 'all'}.
  *
@@ -62,7 +64,7 @@ class run_now extends \core\task\adhoc_task {
             mtrace(fetch_mexcbt_statements::summary((new sync())->run_live(true)));
         }
         if ($what === 'forward' || $what === 'all') {
-            mtrace(forward_to_lrs::summary((new forwarder())->run()));
+            mtrace(forward_to_lrs::summary((new forwarder())->run(forwarder::MAX_BATCHES, true)));
         }
     }
 }

@@ -28,5 +28,7 @@ $observers = [
     [
         'eventname' => '\core\event\user_deleted',
         'callback' => '\tool_eportal_xapi\observer::user_deleted',
+        // Before ltisource_eportal's observer deletes the UUID mapping (higher runs first).
+        'priority' => 9999,
     ],
 ];

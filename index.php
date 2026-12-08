@@ -80,24 +80,30 @@ foreach (
     ];
 }
 
-$lasterrors = [];
+// Reasons for failed and skipped statements: a sortable table (Reason, Count), the 50 most
+// frequent reasons. Columns are sorted the core flexible_table way (user preference).
+$reasons = new \core_table\flexible_table('tool_eportal_xapi_reasons');
+$reasons->define_columns(['reason', 'cnt']);
+$reasons->define_headers([get_string('reason', 'tool_eportal_xapi'), get_string('count', 'tool_eportal_xapi')]);
+$reasons->define_baseurl($pageurl);
+$reasons->sortable(true, 'cnt', SORT_DESC);
+$reasons->set_attribute('class', 'generaltable table-sm');
+$reasons->setup();
 $reasonsql = $DB->sql_compare_text('lasterror', 255);
-$errorrows = $DB->get_recordset_sql(
+$sort = $reasons->get_sql_sort() ?: 'cnt DESC';
+$errorrows = $DB->get_records_sql(
     "SELECT $reasonsql AS reason, COUNT(1) AS cnt
        FROM {tool_eportal_xapi_stmt}
       WHERE forwardstatus IN (:failed, :skipped) AND lasterror IS NOT NULL
    GROUP BY $reasonsql
-   ORDER BY COUNT(1) DESC",
+   ORDER BY $sort",
     ['failed' => stager::STATUS_FAILED, 'skipped' => stager::STATUS_SKIPPED],
     0,
-    10
+    50
 );
-foreach ($errorrows as $row) {
-    $lasterrors[] = ['reason' => $row->reason, 'count' => (int) $row->cnt];
-}
-$errorrows->close();
 
 $backoffuntil = $live ? $live->get_backoff_until() : 0;
+$lrsbackoffuntil = forwarder::get_backoff_until();
 $data = [
     'enabled' => config::enabled(),
     'lrsenabled' => config::lrs_enabled(),
@@ -119,8 +125,11 @@ $data = [
     'total' => $status->total,
     'unlinked' => $DB->count_records_select('tool_eportal_xapi_stmt', 'userid IS NULL'),
     'counts' => $counts,
-    'haserrors' => !empty($lasterrors),
-    'errors' => $lasterrors,
+    'haserrors' => !empty($errorrows),
+    'errorstable' => '',
+    'lrsbackoff' => $lrsbackoffuntil > time(),
+    'lrsbackoffuntil' => $lrsbackoffuntil > time() ? userdate($lrsbackoffuntil) : '',
+    'lrslasterror' => forwarder::get_last_run_error(),
     'metafetched' => $DB->count_records('tool_eportal_xapi_meta', ['httpstatus' => 200]),
     'metanotpublic' => $DB->count_records('tool_eportal_xapi_meta', ['httpstatus' => 406]),
     'metafailed' => $DB->count_records_select('tool_eportal_xapi_meta', 'httpstatus NOT IN (200, 406)'),
@@ -133,5 +142,13 @@ $data = [
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('monitor', 'tool_eportal_xapi'));
+if ($errorrows) {
+    foreach ($errorrows as $row) {
+        $reasons->add_data([html_writer::tag('code', s($row->reason)), (int) $row->cnt]);
+    }
+    ob_start();
+    $reasons->finish_output();
+    $data['errorstable'] = ob_get_clean();
+}
 echo $OUTPUT->render_from_template('tool_eportal_xapi/monitor', $data);
 echo $OUTPUT->footer();

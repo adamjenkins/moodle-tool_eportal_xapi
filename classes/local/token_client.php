@@ -21,9 +21,10 @@ use core\http_client;
 /**
  * OAuth 2.0 client-credentials token client for the MEXCBT study-log and metadata APIs.
  *
- * Request [SPEC ML-7; V6 p.62-63; RFC 7523 §2.2, erratum E-2]: POST
+ * Request (V6 p.62-63; RFC 7523 §2.2): POST
  * grant_type=client_credentials, client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer,
- * client_assertion=<signed JWT>, scope=<space-separated scopes>.
+ * client_assertion=<signed JWT>, scope=<space-separated scopes>. The parameter table on V6 p.62
+ * leaves out client_assertion itself; RFC 7523 §2.2 requires it with client_assertion_type.
  * Errors: 400 {"error":"invalid_request"}, 401 (expired JWT).
  *
  * Tokens are cached in memory for the life of the process (a cron task run).
@@ -80,8 +81,9 @@ class token_client {
     /**
      * A token valid for $scope, from the cache or a new request.
      *
-     * When requestbothscopes is on, both scopes are asked for in one request (erratum E-1
-     * safety) and the token is cached for both.
+     * When requestbothscopes is on, both scopes are asked for in one request and the token is
+     * cached for both: the scope table on V6 p.61 pairs the scopes differently from V6 p.70, so
+     * this works whichever page is right.
      *
      * @param string $scope
      * @return string
@@ -123,6 +125,7 @@ class token_client {
         if ($url === '') {
             throw new http_exception('error_notconfigured', 0, 'mexcbt_tokenurl', 'notconfigured');
         }
+        config::require_secure_url($url, 'mexcbt_tokenurl');
         $form = [
             'grant_type' => 'client_credentials',
             'client_assertion_type' => self::ASSERTION_TYPE,
@@ -151,7 +154,7 @@ class token_client {
         if (isset($body['token_type']) && strcasecmp((string) $body['token_type'], 'bearer') !== 0) {
             throw new http_exception('error_token', $status, 'token_type', 'invalid_response');
         }
-        // The expires_in field is OPTIONAL; MEXCBT documents one hour [SPEC ML-7].
+        // The expires_in field is OPTIONAL; MEXCBT documents one hour (V6 p.62-63).
         $expiresin = isset($body['expires_in']) ? (int) $body['expires_in'] : HOURSECS;
         return [
             'token' => $body['access_token'],

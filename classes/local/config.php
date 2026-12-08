@@ -17,20 +17,23 @@
 namespace tool_eportal_xapi\local;
 
 /**
- * Typed access to the plugin settings (dev-docs/gakushu-e-portal/RELATIONS.md §5.1).
+ * Typed access to the plugin settings.
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class config {
-    /** @var string Default study-log scope [SPEC ML-8, erratum E-1]. */
+    /**
+     * @var string Default study-log scope (V6 p.70). The scope table on V6 p.61 pairs the two scope
+     * strings the other way round; the names suggest p.61 is swapped, so both are configurable.
+     */
     public const DEFAULT_SCOPE_STUDYLOG = 'https://mexcbt.mext.go.jp/auth/scope/studylog.readonly';
 
-    /** @var string Default question-metadata scope [SPEC ML-8, erratum E-1]. */
+    /** @var string Default question-metadata scope (V6 p.70; see DEFAULT_SCOPE_STUDYLOG). */
     public const DEFAULT_SCOPE_TESTMETA = 'https://mexcbt.mext.go.jp/auth/scope/testmeta.readonly';
 
-    /** @var int Maximum statements per study-log page [SPEC ML-9]. */
+    /** @var int Maximum statements per study-log page (V6 p.65-69). */
     public const MAX_PAGE = 1000;
 
     /**
@@ -82,7 +85,7 @@ class config {
     }
 
     /**
-     * The MEXCBT token URL with the {portalid} placeholder replaced [SPEC ML-7].
+     * The MEXCBT token URL with the {portalid} placeholder replaced (V6 p.62).
      *
      * @return string '' when not configured
      */
@@ -162,5 +165,44 @@ class config {
     public static function validator_names(): array {
         $raw = (string) self::get('validators', 'actor_uuid');
         return array_values(array_filter(array_map('trim', explode(',', $raw)), fn($v) => $v !== ''));
+    }
+
+    /** @var string[] Hosts that may be reached over plain http (the local test mocks). */
+    public const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1'];
+
+    /**
+     * Whether a URL is safe to send credentials to: https, or http to this machine only.
+     *
+     * Tokens, the client assertion and the LRS passwords travel in request headers and bodies,
+     * so a plain-http URL would expose them on the network.
+     *
+     * @param string $url
+     * @return bool
+     */
+    public static function is_secure_url(string $url): bool {
+        $parts = parse_url(trim($url));
+        if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+            return false;
+        }
+        $scheme = strtolower($parts['scheme']);
+        if ($scheme === 'https') {
+            return true;
+        }
+        $host = strtolower(trim($parts['host'], '[]'));
+        return $scheme === 'http' && in_array($host, self::LOCAL_HOSTS, true);
+    }
+
+    /**
+     * Refuse a URL that is not https (http is allowed for localhost only).
+     *
+     * @param string $url
+     * @param string $setting the setting it came from, shown in the error
+     * @return void
+     * @throws http_exception
+     */
+    public static function require_secure_url(string $url, string $setting): void {
+        if (!self::is_secure_url($url)) {
+            throw new http_exception('error_insecureurl', 0, $setting, 'insecure_url');
+        }
     }
 }

@@ -17,7 +17,8 @@
 namespace tool_eportal_xapi\local;
 
 /**
- * Soft bridge to ltisource_eportal's identity API (RELATIONS §1.4, §0 soft-dependency rule).
+ * Soft bridge to ltisource_eportal's identity API (an optional dependency: every call works,
+ * and returns nothing, when ltisource_eportal is not installed).
  *
  * Without ltisource_eportal no UUID can be mapped to a Moodle user: staged rows keep
  * userid = null and are matched later if the plugin is installed.
@@ -68,6 +69,16 @@ class identity_bridge {
             return null;
         }
         return \ltisource_eportal\identity::get_uuid($userid);
+    }
+
+    /**
+     * Drop one UUID from the cache (its mapping was removed in this process).
+     *
+     * @param string $uuid
+     * @return void
+     */
+    public static function forget(string $uuid): void {
+        unset(self::$cache[strtolower(trim($uuid))]);
     }
 
     /**

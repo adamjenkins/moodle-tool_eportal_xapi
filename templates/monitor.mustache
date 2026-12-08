@@ -30,7 +30,9 @@
     * jwksurl, issuer, portalid - string
     * hasrun - bool; lastrun - string; laststatus - int; lasterror - string|null; failcount - int
     * since - string; morepending, backoff, backfillrunning - bool; backoffuntil - string
-    * total, unlinked - int; counts - [{label, count}]; haserrors - bool; errors - [{reason, count}]
+    * total, unlinked - int; counts - [{label, count}]
+    * haserrors - bool; errorstable - string, HTML of the sortable reasons table (core flexible_table)
+    * lrsbackoff - bool; lrsbackoffuntil - string; lrslasterror - string|null
     * metafetched, metanotpublic, metafailed - int
     * canmanage, cansettings - bool; actionurl, sesskey, settingsurl - string
 
@@ -45,7 +47,8 @@
         "total": 120, "unlinked": 2,
         "counts": [{"label": "Pending", "count": 3}, {"label": "Sent", "count": 110},
                    {"label": "Failed", "count": 1}, {"label": "Skipped", "count": 6}],
-        "haserrors": true, "errors": [{"reason": "actor_personal_data:mbox", "count": 6}],
+        "haserrors": true, "errorstable": "<table class=\"generaltable\"><tr><td>actor_personal_data:mbox</td><td>6</td></tr></table>",
+        "lrsbackoff": false, "lrsbackoffuntil": "", "lrslasterror": null,
         "metafetched": 4, "metanotpublic": 1, "metafailed": 0,
         "canmanage": true, "cansettings": true,
         "actionurl": "https://example.org/admin/tool/eportal_xapi/index.php", "sesskey": "abc123",
@@ -105,21 +108,21 @@
             <tr><th scope="row">{{#str}} unlinked, tool_eportal_xapi {{/str}}</th><td>{{unlinked}}</td></tr>
             <tr><th scope="row">{{#str}} lrsforwarding, tool_eportal_xapi {{/str}}</th>
                 <td>{{#lrsenabled}}{{#str}} yes {{/str}}{{/lrsenabled}}{{^lrsenabled}}{{#str}} no {{/str}}{{/lrsenabled}}</td></tr>
+            {{#lrsbackoff}}
+            <tr><th scope="row">{{#str}} lrsbackoffuntil, tool_eportal_xapi {{/str}}</th><td>{{lrsbackoffuntil}}</td></tr>
+            {{/lrsbackoff}}
+            {{#lrslasterror}}
+            <tr><th scope="row">{{#str}} lrslasterror, tool_eportal_xapi {{/str}}</th><td class="text-danger">{{lrslasterror}}</td></tr>
+            {{/lrslasterror}}
         </tbody>
     </table>
+    {{^lrsenabled}}
+    <p class="text-muted">{{#str}} lrsoffnote, tool_eportal_xapi {{/str}}</p>
+    {{/lrsenabled}}
 
     {{#haserrors}}
     <h3>{{#str}} heading_errors, tool_eportal_xapi {{/str}}</h3>
-    <table class="table table-sm generaltable">
-        <thead>
-            <tr><th scope="col">{{#str}} reason, tool_eportal_xapi {{/str}}</th><th scope="col">{{#str}} count, tool_eportal_xapi {{/str}}</th></tr>
-        </thead>
-        <tbody>
-            {{#errors}}
-            <tr><td><code>{{reason}}</code></td><td>{{count}}</td></tr>
-            {{/errors}}
-        </tbody>
-    </table>
+    {{{errorstable}}}
     {{/haserrors}}
 
     <h3>{{#str}} heading_metainfo, tool_eportal_xapi {{/str}}</h3>

@@ -28,13 +28,29 @@ use tool_eportal_xapi\validator\registry;
  * verb, object, result, context and timestamp are sent unchanged. Validators run again so a
  * validator added after staging still protects the LRS.
  *
+ * Failures: only a statement-level answer counts against a statement (a permanent 4xx on its
+ * own PUT marks it failed). A failure of the whole run (network, 429, 5xx, 401/403, or a missing
+ * or insecure setting) leaves every statement pending and pauses forwarding instead: 2^(n-1) x
+ * BACKOFF_UNIT after the n-th failed run in a row, capped at BACKOFF_CAP, and never shorter than
+ * the LRS's Retry-After. The pause is kept in the tool_eportal_xapi_cursor row BACKOFF_SOURCE,
+ * whose since column holds the end of the pause (ISO 8601).
+ *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class forwarder {
-    /** @var int Attempts after which a statement is marked failed. */
-    public const MAX_ATTEMPTS = 10;
+    /** @var string Cursor row holding the forwarder's pause after failed runs. */
+    public const BACKOFF_SOURCE = 'lrs';
+
+    /** @var int First pause: a little under one scheduled run interval (10 minutes). */
+    public const BACKOFF_UNIT = 540;
+
+    /** @var int Longest pause from the doubling (6 hours); Retry-After may ask for up to a day. */
+    public const BACKOFF_CAP = 6 * HOURSECS;
+
+    /** @var string Lock resource of the forwarder. */
+    public const LOCK_RESOURCE = 'forward';
 
     /** @var int Default maximum batches per run. */
     public const MAX_BATCHES = 20;
@@ -60,16 +76,47 @@ class forwarder {
      * Forward pending statements.
      *
      * @param int $maxbatches
-     * @return \stdClass status (ok|disabled|failed), sent, failed, skipped, conflicts, error
+     * @param bool $force ignore the pause after failed runs ("run now")
+     * @return \stdClass status (ok|disabled|backoff|locked|failed), sent, failed, skipped, conflicts, error
      */
-    public function run(int $maxbatches = self::MAX_BATCHES): \stdClass {
-        global $DB;
+    public function run(int $maxbatches = self::MAX_BATCHES, bool $force = false): \stdClass {
         $result = (object) ['status' => 'ok', 'sent' => 0, 'failed' => 0, 'skipped' => 0, 'conflicts' => 0,
             'error' => null];
         if (!config::enabled() || !config::lrs_enabled()) {
             $result->status = 'disabled';
             return $result;
         }
+        if (!$force && self::get_backoff_until() > time()) {
+            $result->status = 'backoff';
+            return $result;
+        }
+        $lock = sync::get_lock(self::LOCK_RESOURCE);
+        if (!$lock) {
+            $result->status = 'locked';
+            return $result;
+        }
+        try {
+            $this->forward($maxbatches, $result);
+        } finally {
+            $lock->release();
+        }
+        if ($result->sent || $result->failed) {
+            statements_forwarded::create([
+                'other' => ['sent' => $result->sent, 'failed' => $result->failed],
+            ])->trigger();
+        }
+        return $result;
+    }
+
+    /**
+     * The batch loop.
+     *
+     * @param int $maxbatches
+     * @param \stdClass $result updated in place
+     * @return void
+     */
+    private function forward(int $maxbatches, \stdClass $result): void {
+        global $DB;
         $batchsize = config::forward_batch_size();
         $lastid = 0;
         for ($batch = 0; $batch < $maxbatches; $batch++) {
@@ -106,10 +153,11 @@ class forwarder {
             try {
                 $outcomes = $this->client->send($tosend);
             } catch (http_exception $e) {
-                $this->record_attempt($byid, $e->getMessage());
+                // Nothing was decided about these statements: they stay pending, the run pauses.
                 $result->status = 'failed';
                 $result->error = $e->getMessage();
-                break;
+                self::record_run_failure($e);
+                return;
             }
             $now = time();
             foreach ($outcomes as $statementid => $outcome) {
@@ -124,42 +172,69 @@ class forwarder {
                         $result->conflicts++;
                     }
                 } else {
+                    // The LRS refused this statement itself (a permanent 4xx on its PUT).
                     $update->lasterror = \core_text::substr((string) $outcome['note'], 0, 1000);
-                    if ($outcome['permanent'] || $update->forwardattempts >= self::MAX_ATTEMPTS) {
-                        $update->forwardstatus = stager::STATUS_FAILED;
-                        $result->failed++;
-                    }
+                    $update->forwardstatus = stager::STATUS_FAILED;
+                    $result->failed++;
                 }
                 $DB->update_record('tool_eportal_xapi_stmt', $update);
             }
         }
-        if ($result->sent || $result->failed) {
-            statements_forwarded::create([
-                'other' => ['sent' => $result->sent, 'failed' => $result->failed],
-            ])->trigger();
-        }
-        return $result;
+        self::clear_backoff();
     }
 
     /**
-     * Count an attempt on every statement of a batch that could not be decided.
+     * Time before which a scheduled run must not contact the LRS (0 = no pause).
      *
-     * @param \stdClass[] $records keyed by statement id
-     * @param string $error
+     * @return int
+     */
+    public static function get_backoff_until(): int {
+        $row = cursor::find(self::BACKOFF_SOURCE);
+        if (!$row || (int) $row->record->failcount <= 0) {
+            return 0;
+        }
+        $until = cursor::parse_time((string) $row->record->since);
+        return $until === null ? 0 : (int) $until;
+    }
+
+    /**
+     * The last run failure, for the monitoring page.
+     *
+     * @return string|null
+     */
+    public static function get_last_run_error(): ?string {
+        $row = cursor::find(self::BACKOFF_SOURCE);
+        return $row && (int) $row->record->failcount > 0 ? $row->record->lasterror : null;
+    }
+
+    /**
+     * Record a failed run and set the pause.
+     *
+     * @param http_exception $e
      * @return void
      */
-    private function record_attempt(array $records, string $error): void {
-        global $DB;
-        foreach ($records as $record) {
-            $update = (object) [
-                'id' => $record->id,
-                'forwardattempts' => $record->forwardattempts + 1,
-                'lasterror' => \core_text::substr($error, 0, 1000),
-            ];
-            if ($update->forwardattempts >= self::MAX_ATTEMPTS) {
-                $update->forwardstatus = stager::STATUS_FAILED;
-            }
-            $DB->update_record('tool_eportal_xapi_stmt', $update);
+    private static function record_run_failure(http_exception $e): void {
+        $row = cursor::load(self::BACKOFF_SOURCE, cursor::format_time(0));
+        $row->mark_failure($e->httpstatus, $e->getMessage());
+        $fails = (int) $row->record->failcount;
+        $delay = (int) min(self::BACKOFF_CAP, (2 ** min($fails - 1, 16)) * self::BACKOFF_UNIT);
+        if ($e->retryafter !== null) {
+            $delay = max($delay, min($e->retryafter, DAYSECS));
+        }
+        $row->record->since = cursor::format_time(time() + $delay);
+        $row->save();
+    }
+
+    /**
+     * Forget the pause after a run that reached the LRS.
+     *
+     * @return void
+     */
+    private static function clear_backoff(): void {
+        $row = cursor::find(self::BACKOFF_SOURCE);
+        if ($row && (int) $row->record->failcount > 0) {
+            $row->record->since = cursor::format_time(0);
+            $row->mark_success();
         }
     }
 

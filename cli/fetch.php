@@ -46,7 +46,7 @@ if ($options['help']) {
 Run the MEXCBT study-log sync once (tool_eportal_xapi).
 
 Options:
-  -f, --force          Ignore the back-off window after errors.
+  -f, --force          Ignore the pause after errors (for the fetch, and for the forward).
   --forward            Also forward pending statements to the LRS afterwards.
   --metainfo=ID        Only fetch the question metadata (getMetaInfo) for this delivery_id.
   -h, --help           Print this help.
@@ -70,6 +70,6 @@ if ($options['metainfo'] !== '') {
 $result = (new sync())->run_live((bool) $options['force']);
 cli_writeln(fetch_mexcbt_statements::summary($result));
 if ($options['forward']) {
-    cli_writeln(forward_to_lrs::summary((new forwarder())->run()));
+    cli_writeln(forward_to_lrs::summary((new forwarder())->run(forwarder::MAX_BATCHES, (bool) $options['force'])));
 }
 exit($result->status === 'failed' ? 1 : 0);
