@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Data generator for tool_eportal_xapi (RELATIONS §10).
+ * Data generator for tool_eportal_xapi (also used by report_eportal's tests).
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>

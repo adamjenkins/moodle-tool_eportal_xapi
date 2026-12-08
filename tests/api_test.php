@@ -17,7 +17,7 @@
 namespace tool_eportal_xapi;
 
 /**
- * Tests for the public read API (RELATIONS §5.3).
+ * Tests for the public read API.
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>

@@ -27,7 +27,7 @@ use tool_eportal_xapi\local\lrs_client;
 use tool_eportal_xapi\local\stager;
 
 /**
- * Tests for the LRS client and the forwarder [SPEC X-1, LRS-3, LRS-5].
+ * Tests for the LRS client and the forwarder (xAPI 1.0.3; V6 p.102 4.1.2, p.104 4.1.4).
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>

@@ -20,7 +20,7 @@ use tool_eportal_xapi\validator\actor_uuid;
 use tool_eportal_xapi\validator\registry;
 
 /**
- * Tests for the statement validators [SPEC X-2, LRS-5; RELATIONS §5.4].
+ * Tests for the statement validators (V6 p.85 2.3.1.2, p.104 4.1.4).
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
@@ -97,5 +97,15 @@ final class validator_test extends \advanced_testcase {
 
         $validators = registry::get_validators(['actor_uuid', 'actor_uuid']);
         $this->assertCount(1, $validators);
+    }
+
+    /**
+     * A class that exists but is not a validator is refused, never instantiated.
+     */
+    public function test_registry_rejects_non_validator_class(): void {
+        $validators = registry::get_validators(['\\core\\uuid']);
+        $this->assertDebuggingCalled();
+        $this->assertCount(1, $validators);
+        $this->assertInstanceOf(actor_uuid::class, $validators[0]);
     }
 }

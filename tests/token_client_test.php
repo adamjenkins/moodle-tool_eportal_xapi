@@ -27,7 +27,7 @@ use tool_eportal_xapi\local\http_exception;
 use tool_eportal_xapi\local\token_client;
 
 /**
- * Tests for the MEXCBT token client and the client assertion [SPEC ML-5..ML-7].
+ * Tests for the MEXCBT token client and the client assertion (V6 p.60-64).
  *
  * @package    tool_eportal_xapi
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
@@ -86,7 +86,7 @@ final class token_client_test extends \advanced_testcase {
         parse_str((string) $request->getBody(), $form);
         $this->assertSame('client_credentials', $form['grant_type']);
         $this->assertSame('urn:ietf:params:oauth:client-assertion-type:jwt-bearer', $form['client_assertion_type']);
-        // Both scopes are requested together by default (erratum E-1).
+        // Both scopes are requested together by default (V6 p.61 and p.70 pair them differently).
         $scopes = explode(' ', $form['scope']);
         $this->assertContains('https://mexcbt.mext.go.jp/auth/scope/studylog.readonly', $scopes);
         $this->assertContains('https://mexcbt.mext.go.jp/auth/scope/testmeta.readonly', $scopes);

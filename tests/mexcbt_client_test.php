@@ -27,7 +27,7 @@ use tool_eportal_xapi\local\mexcbt_client;
 use tool_eportal_xapi\local\token_client;
 
 /**
- * Tests for the MEXCBT study-log and metadata client [SPEC ML-9, ML-10].
+ * Tests for the MEXCBT study-log and metadata client (V6 p.65-77).
  *
  * Uses a Guzzle MockHandler rather than \curl::mock_response(): curl's mock always answers
  * HTTP 200, so 401/429/406 could not be tested with it.
@@ -254,6 +254,19 @@ final class mexcbt_client_test extends \advanced_testcase {
             $this->assertSame('more_host_mismatch', $e->errorcode2);
         }
         $this->assertCount(0, $this->history);
+    }
+
+    /**
+     * A relative "more" URL is resolved against the study-log URL's origin, its path and query
+     * unchanged.
+     */
+    public function test_relative_more_resolved(): void {
+        $client = $this->client([
+            self::token(),
+            new Response(200, [], json_encode(['statements' => [], 'more' => '/v2/xAPI/statements?cursor=AbC%2Fx'])),
+        ]);
+        $page = $client->fetch_page($client->build_first_url('2022-01-05T08:15:00.000'));
+        $this->assertSame('https://studylog.mexcbt.example/v2/xAPI/statements?cursor=AbC%2Fx', $page['more']);
     }
 
     /**
