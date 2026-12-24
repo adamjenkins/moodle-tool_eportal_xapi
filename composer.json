@@ -1,0 +1,10 @@
+{
+    "name": "adamjenkins/moodle-tool_eportal_xapi",
+    "description": "Fetches MEXCBT study logs (xAPI statements) into Moodle 5.3, keeps them for reports and forwards them to a Learning Record Store",
+    "type": "moodle-tool",
+    "require": {
+        "moodle/moodle": "^5.3",
+        "moodle/composer-installer": "^1.0"
+    },
+    "license": "GPL-3.0-or-later"
+}

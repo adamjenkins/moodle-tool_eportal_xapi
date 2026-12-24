@@ -1,0 +1,33 @@
+# camp listing manifest — descriptive content for your plugin's page.
+# Edit freely and commit; camp ingests this file at each tagged release.
+# Schema: https://camp-registry.org/schema/listing.schema.json
+name: tool_eportal_xapi
+summary: 'Fetches MEXCBT study logs (xAPI) into a Moodle 5.3 site acting as a Japanese 学習eポータル, keeps them for reports and forwards them to an LRS.'
+description: |
+  Admin tool for Moodle sites in Japan that act as a 学習eポータル (learning
+  e-portal), the sign-in hub that Japanese schools use to reach MEXCBT, the
+  national computer-based testing system, and other learning tools, as defined
+  by the interoperability standard 相互運用標準モデル Ver. 6.00. It fetches the
+  study logs MEXCBT publishes (xAPI statements) with OAuth 2.0 and a signed JWT,
+  stores each statement once for reports, checks that learners are identified
+  only by their user identifier (UUID) with no names or e-mail addresses, and
+  forwards them to an xAPI 1.0.3 Learning Record Store. A status page shows the
+  last sync, counts and errors, with buttons to run now. ALPHA: built and tested
+  against the suite's mock MEXCBT and mock LRS only, not yet used with the real
+  MEXCBT. Moodle 5.3 only.
+labels:
+  # Required disclosure labels — pick all that apply (RFC §4.7):
+  #   fully-free | freemium | paid-service | external-account
+  #   donation-supported | commercial-support-available
+  - fully-free
+  - external-account
+screenshots:
+  - path: .camp/screenshots/01-stored-statements.png
+    caption: 'Status page: study-log statements stored on the site, all matched to users, none forwarded while LRS forwarding is off.'
+  - path: .camp/screenshots/03-settings-mexcbt.png
+    caption: 'Settings: the master switch and the MEXCBT study-log connection, pointed at the suite''s mock MEXCBT.'
+  - path: .camp/screenshots/04-settings-lrs-and-checks.png
+    caption: 'Settings: LRS forwarding, retention, and the checks that keep names and e-mail addresses out.'
+links:
+  docs: https://github.com/adamjenkins/moodle-tool_eportal_xapi#readme
+  issues: https://github.com/adamjenkins/moodle-tool_eportal_xapi/issues

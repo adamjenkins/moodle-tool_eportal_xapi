@@ -13,3 +13,6 @@
 /tests/fixtures/v6-appx9_p156-160_mexcbt-metainfo-api-response.json export-ignore
 * text=auto eol=lf
 *.json text eol=lf
+# Keep development files out of release ZIPs (git archive semantics).
+/.github export-ignore
+/.camp export-ignore
