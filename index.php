@@ -143,10 +143,11 @@ $data = [
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('monitor', 'tool_eportal_xapi'));
 if ($errorrows) {
+    // Capture from the first row: flexible_table prints each row as it is added.
+    ob_start();
     foreach ($errorrows as $row) {
         $reasons->add_data([html_writer::tag('code', s($row->reason)), (int) $row->cnt]);
     }
-    ob_start();
     $reasons->finish_output();
     $data['errorstable'] = ob_get_clean();
 }

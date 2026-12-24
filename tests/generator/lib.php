@@ -68,4 +68,24 @@ class tool_eportal_xapi_generator extends component_generator_base {
         }
         return $DB->get_record('tool_eportal_xapi_stmt', ['id' => reset($result->ids)], '*', MUST_EXIST);
     }
+
+    /**
+     * Stage one statement and mark it as not forwarded to the LRS, with a reason.
+     *
+     * Used by Behat ("tool_eportal_xapi > skipped statements") to fill the reasons table on the
+     * status page.
+     *
+     * @param array $data 'reason' (required, stored in lasterror); 'status' 'skipped' (default) or 'failed'
+     * @return stdClass the updated tool_eportal_xapi_stmt row
+     */
+    public function create_skipped_statement(array $data): stdClass {
+        global $DB;
+        $row = $this->create_statement([]);
+        $row->forwardstatus = (($data['status'] ?? 'skipped') === 'failed')
+            ? \tool_eportal_xapi\local\stager::STATUS_FAILED
+            : \tool_eportal_xapi\local\stager::STATUS_SKIPPED;
+        $row->lasterror = (string) $data['reason'];
+        $DB->update_record('tool_eportal_xapi_stmt', $row);
+        return $row;
+    }
 }

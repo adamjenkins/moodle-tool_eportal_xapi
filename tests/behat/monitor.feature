@@ -23,6 +23,17 @@ Feature: Study-log sync settings and monitoring page
     And I should not see "Study-log sync is turned off"
     And "Fetch study logs now" "button" should exist
 
+  Scenario: The reasons table is printed inside the status page, under its heading
+    Given the following "tool_eportal_xapi > skipped statements" exist:
+      | reason       |
+      | lrs_disabled |
+      | lrs_disabled |
+    And I log in as "admin"
+    When I visit "/admin/tool/eportal_xapi/index.php"
+    Then "Reasons for failed and skipped statements" "text" should appear before "lrs_disabled" "text"
+    And "#page-header" "css_element" should appear before "lrs_disabled" "text"
+    And I should see "2" in the "lrs_disabled" "table_row"
+
   Scenario: A manager sees the status page but cannot run the sync
     Given the following "users" exist:
       | username | firstname | lastname | email                |
