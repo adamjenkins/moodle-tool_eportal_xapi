@@ -165,11 +165,10 @@ if ($hassiteconfig) {
         PARAM_RAW_TRIMMED,
         30
     ));
-    $settings->add(new admin_setting_configpasswordunmask(
+    $settings->add(new \tool_eportal_xapi\admin\setting_secret(
         'tool_eportal_xapi/lrs_password',
         new lang_string('lrs_password', 'tool_eportal_xapi'),
-        new lang_string('lrs_password_desc', 'tool_eportal_xapi'),
-        ''
+        new lang_string('lrs_password_desc', 'tool_eportal_xapi')
     ));
     $settings->add(new \tool_eportal_xapi\admin\setting_secureurl(
         'tool_eportal_xapi/lrs_tokenurl',
@@ -187,11 +186,10 @@ if ($hassiteconfig) {
         PARAM_RAW_TRIMMED,
         30
     ));
-    $settings->add(new admin_setting_configpasswordunmask(
+    $settings->add(new \tool_eportal_xapi\admin\setting_secret(
         'tool_eportal_xapi/lrs_clientsecret',
         new lang_string('lrs_clientsecret', 'tool_eportal_xapi'),
-        new lang_string('lrs_clientsecret_desc', 'tool_eportal_xapi'),
-        ''
+        new lang_string('lrs_clientsecret_desc', 'tool_eportal_xapi')
     ));
     $settings->add(new admin_setting_configtext(
         'tool_eportal_xapi/lrs_scope',

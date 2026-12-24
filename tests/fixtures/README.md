@@ -35,3 +35,8 @@ The `v6-*` files are copied from 初等中等教育におけるシステム間�
 教育データ標準 page: <https://www.mext.go.jp/a_menu/other/data_00001.htm>. PDF:
 <https://ictconnect21.jp/ict/wp-content/uploads/2026/03/PSE_interoperability_standard_V6p00.pdf>.
 They are used here as conformance-test data and are not covered by this repository's GPL licence.
+
+Because of that, the seven `v6-*` files are listed as `export-ignore` in `.gitattributes`: release
+archives (`git archive`, the Moodle Plugins directory ZIP) leave them out, so everything in a
+release package is GPL. The tests that read them call `markTestSkipped()` when they are missing,
+so run those tests from a git clone.

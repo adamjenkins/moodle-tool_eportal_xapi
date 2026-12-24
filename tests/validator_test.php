@@ -80,8 +80,15 @@ final class validator_test extends \advanced_testcase {
      * All 資料8 samples pass.
      */
     public function test_samples_pass(): void {
+        $files = glob(__DIR__ . '/fixtures/v6-appx8_*.json') ?: [];
+        if (count($files) !== 6) {
+            self::markTestSkipped(
+                'The ICT CONNECT 21 sample fixtures (tests/fixtures/v6-appx8_*.json) are not in this copy: '
+                    . 'they are not GPL, so release packages leave them out. Run this test from a git clone.'
+            );
+        }
         $validator = new actor_uuid();
-        foreach (glob(__DIR__ . '/fixtures/v6-appx8_*.json') as $file) {
+        foreach ($files as $file) {
             $this->assertNull($validator->validate(json_decode(file_get_contents($file))), basename($file));
         }
     }

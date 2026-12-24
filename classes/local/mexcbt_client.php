@@ -106,7 +106,7 @@ class mexcbt_client {
                 self::retry_after($response)
             );
         }
-        $body = json_decode((string) $response->getBody());
+        $body = json_decode(http_factory::read_body($response, http_factory::MAX_BODY));
         if (!is_object($body) || !isset($body->statements) || !is_array($body->statements)) {
             throw new http_exception('error_studylog', $status, 'invalid_json', 'invalid_response');
         }
@@ -162,7 +162,7 @@ class mexcbt_client {
                 self::retry_after($response)
             );
         }
-        $json = (string) $response->getBody();
+        $json = http_factory::read_body($response, http_factory::MAX_BODY);
         if (!is_array(json_decode($json, true))) {
             throw new http_exception('error_metainfo', $status, 'invalid_json', 'invalid_response');
         }
@@ -190,9 +190,12 @@ class mexcbt_client {
                 'X-Experience-API-Version' => self::XAPI_VERSION,
             ];
             try {
-                $response = $http->get($url, ['headers' => $headers, 'decode_content' => true]);
+                $response = $http->get(
+                    $url,
+                    ['headers' => $headers, 'decode_content' => true] + http_factory::size_options(http_factory::MAX_BODY)
+                );
             } catch (\GuzzleHttp\Exception\GuzzleException $e) {
-                throw new http_exception($errorkey, 0, $e->getMessage(), 'network');
+                throw http_factory::size_failure($e) ?? new http_exception($errorkey, 0, $e->getMessage(), 'network');
             }
             if ($response->getStatusCode() !== 401 || $attempt === 1) {
                 return $response;
@@ -255,7 +258,11 @@ class mexcbt_client {
      * @return string
      */
     public static function short_error(ResponseInterface $response): string {
-        $body = json_decode((string) $response->getBody(), true);
+        try {
+            $body = json_decode(http_factory::read_body($response, http_factory::MAX_SMALL_BODY), true);
+        } catch (http_exception $e) {
+            $body = null;
+        }
         $detail = '';
         if (is_array($body)) {
             foreach (['error', 'message', 'error_description'] as $key) {

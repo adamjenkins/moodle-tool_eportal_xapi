@@ -22,7 +22,9 @@ use tool_eportal_xapi\local\stager;
 /**
  * Deletes staged statements older than the retention period (daily at 03:45, db/tasks.php).
  *
- * Age is measured on the statement timestamp. Pending statements are kept until they are
+ * Age is measured from when the statement was fetched (timefetched, set by this site), not
+ * from the statement's own timestamp, which comes from upstream: a statement dated in the
+ * future would otherwise never be purged. Pending statements are kept until they are
  * forwarded, failed or skipped, so a long LRS outage never loses data silently. If LRS
  * forwarding is switched off while statements are pending, they stay pending (and are kept)
  * until it is switched on again.
@@ -54,7 +56,7 @@ class purge_staging extends \core\task\scheduled_task {
             return;
         }
         $cutoff = time() - $days * DAYSECS;
-        $select = 'timestamp < :cutoff AND forwardstatus <> :pending';
+        $select = 'timefetched < :cutoff AND forwardstatus <> :pending';
         $params = ['cutoff' => $cutoff, 'pending' => stager::STATUS_PENDING];
         $count = $DB->count_records_select('tool_eportal_xapi_stmt', $select, $params);
         $DB->delete_records_select('tool_eportal_xapi_stmt', $select, $params);

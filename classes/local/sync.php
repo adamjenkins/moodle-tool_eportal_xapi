@@ -29,8 +29,8 @@ use tool_eportal_xapi\event\sync_failed;
  *
  * Advancing since (OPEN: V6 does not say which statement time since filters on): when the chain
  * ends, since moves to the newest stored-or-timestamp value seen, but no later than the
- * X-Experience-API-Consistent-Through header, minus OVERLAP. Re-reading the overlap is cheap
- * because staging de-duplicates by statement id, and it covers the conversion lag: V6 p.60 says
+ * X-Experience-API-Consistent-Through header and no later than now, minus OVERLAP. Re-reading
+ * the overlap is cheap because staging de-duplicates by statement id, and it covers the conversion lag: V6 p.60 says
  * study logs become available some hours after the test. since never moves backwards.
  *
  * Each source (live, backfill) runs under its own lock, so the scheduled task, "run now" and the
@@ -232,6 +232,9 @@ class sync {
                 $candidate = min($candidate, $consistent);
             }
             if ($candidate !== null) {
+                // Never beyond now: a statement with a future stored/timestamp value (a misbehaving
+                // upstream) must not push since ahead and make later statements be skipped.
+                $candidate = min($candidate, (float) time());
                 $newsince = $candidate - self::OVERLAP;
                 $oldsince = cursor::parse_time($cursor->record->since);
                 if ($oldsince === null || $newsince > $oldsince) {

@@ -23,6 +23,7 @@ use GuzzleHttp\Psr7\Response;
 use tool_eportal_xapi\local\assertion_signer;
 use tool_eportal_xapi\local\cursor;
 use tool_eportal_xapi\local\http_exception;
+use tool_eportal_xapi\local\http_factory;
 use tool_eportal_xapi\local\mexcbt_client;
 use tool_eportal_xapi\local\token_client;
 
@@ -208,10 +209,35 @@ final class mexcbt_client_test extends \advanced_testcase {
     }
 
     /**
+     * A study-log page whose Content-Length is over the limit is refused before its body is read,
+     * with a clean error instead of an exhausted cron process.
+     */
+    public function test_page_over_size_limit_refused(): void {
+        $client = $this->client([
+            self::token(),
+            new Response(200, ['Content-Length' => (string) (http_factory::MAX_BODY + 1)], '{"statements":[]}'),
+        ]);
+        try {
+            $client->fetch_page($client->build_first_url('2022-01-05T08:15:00.000'));
+            $this->fail('Expected an http_exception for a response over the size limit');
+        } catch (http_exception $e) {
+            $this->assertSame('response_too_large', $e->errorcode2);
+            $this->assertFalse($e->is_transient());
+        }
+    }
+
+    /**
      * getMetaInfo: 200 returns the JSON (資料9), 406 means not public.
      */
     public function test_metainfo(): void {
-        $json = file_get_contents(__DIR__ . '/fixtures/v6-appx9_p156-160_mexcbt-metainfo-api-response.json');
+        $fixture = __DIR__ . '/fixtures/v6-appx9_p156-160_mexcbt-metainfo-api-response.json';
+        if (!is_readable($fixture)) {
+            self::markTestSkipped(
+                'The ICT CONNECT 21 sample fixture (tests/fixtures/v6-appx9_*.json) is not in this copy: '
+                    . 'it is not GPL, so release packages leave it out. Run this test from a git clone.'
+            );
+        }
+        $json = file_get_contents($fixture);
         $client = $this->client([self::token(), new Response(200, [], $json), new Response(406, [], '')]);
 
         $result = $client->fetch_metainfo('http://cbt.mexcbt.mext.go.jp/tao.rdf#i63a3def6c427e143988a660796aee39a09');

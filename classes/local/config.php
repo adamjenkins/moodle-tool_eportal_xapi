@@ -52,6 +52,40 @@ class config {
     }
 
     /**
+     * Read a secret setting (lrs_password, lrs_clientsecret), decrypted.
+     *
+     * The settings page stores these encrypted with \core\encryption (admin\setting_secret), and
+     * the 2026122400 upgrade step encrypted values saved before. A value that is not in the
+     * encrypted format (set in config.php or with admin/cli/cfg.php) is used as it is.
+     *
+     * @param string $name
+     * @return string '' when unset
+     * @throws http_exception when the value cannot be decrypted (for example the site's
+     *     encryption key changed); the admin must enter the secret again
+     */
+    public static function get_secret(string $name): string {
+        $value = (string) self::get($name, '');
+        if ($value === '' || !self::is_encrypted($value)) {
+            return $value;
+        }
+        try {
+            return \core\encryption::decrypt($value);
+        } catch (\moodle_exception $e) {
+            throw new http_exception('error_secretdecrypt', 0, $name, 'secret_decrypt');
+        }
+    }
+
+    /**
+     * Whether a stored value is in \core\encryption's format ("<method>:<base64>").
+     *
+     * @param string $value
+     * @return bool
+     */
+    public static function is_encrypted(string $value): bool {
+        return str_starts_with($value, \core\encryption::METHOD_SODIUM . ':');
+    }
+
+    /**
      * Master switch for both sync tasks.
      *
      * @return bool

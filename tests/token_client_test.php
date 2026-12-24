@@ -178,6 +178,25 @@ final class token_client_test extends \advanced_testcase {
     }
 
     /**
+     * A token response larger than the limit is refused while it is read, even when the server
+     * sends no Content-Length (chunked or compressed responses).
+     */
+    public function test_token_response_over_size_limit_refused(): void {
+        $padding = str_repeat('x', \tool_eportal_xapi\local\http_factory::MAX_SMALL_BODY);
+        $client = $this->client([new Response(
+            200,
+            [],
+            '{"access_token":"tok-1","token_type":"Bearer","expires_in":3600,"padding":"' . $padding . '"}'
+        )]);
+        try {
+            $client->get_studylog_token();
+            $this->fail('Expected an http_exception for a response over the size limit');
+        } catch (http_exception $e) {
+            $this->assertSame('response_too_large', $e->errorcode2);
+        }
+    }
+
+    /**
      * The fallback JWKS publishes the key that verifies the assertion.
      */
     public function test_fallback_jwks(): void {

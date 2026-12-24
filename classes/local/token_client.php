@@ -137,12 +137,12 @@ class token_client {
             $response = $http->post($url, [
                 'form_params' => $form,
                 'headers' => ['Accept' => 'application/json'],
-            ]);
+            ] + http_factory::size_options(http_factory::MAX_SMALL_BODY));
         } catch (\GuzzleHttp\Exception\GuzzleException $e) {
-            throw new http_exception('error_token', 0, $e->getMessage(), 'network');
+            throw http_factory::size_failure($e) ?? new http_exception('error_token', 0, $e->getMessage(), 'network');
         }
         $status = $response->getStatusCode();
-        $body = json_decode((string) $response->getBody(), true);
+        $body = json_decode(http_factory::read_body($response, http_factory::MAX_SMALL_BODY), true);
         if ($status !== 200) {
             $error = is_array($body) && isset($body['error']) ? clean_param((string) $body['error'], PARAM_ALPHANUMEXT) : '';
             $detail = $status === 401 ? 'expired_or_invalid_assertion' : $error;

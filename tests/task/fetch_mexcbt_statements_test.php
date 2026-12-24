@@ -89,7 +89,14 @@ final class fetch_mexcbt_statements_test extends \advanced_testcase {
      */
     private static function pages(): array {
         $statements = [];
-        foreach (glob(dirname(__DIR__) . '/fixtures/v6-appx8_*.json') as $file) {
+        $files = glob(dirname(__DIR__) . '/fixtures/v6-appx8_*.json') ?: [];
+        if (count($files) !== 6) {
+            self::markTestSkipped(
+                'The ICT CONNECT 21 sample fixtures (tests/fixtures/v6-appx8_*.json) are not in this copy: '
+                    . 'they are not GPL, so release packages leave them out. Run this test from a git clone.'
+            );
+        }
+        foreach ($files as $file) {
             $statements[] = json_decode(file_get_contents($file), true);
         }
         return array_chunk($statements, 3);
@@ -205,6 +212,33 @@ final class fetch_mexcbt_statements_test extends \advanced_testcase {
         $cursor = cursor::find(cursor::SOURCE_LIVE);
         $this->assertNull($cursor->record->moreurl);
         $this->assertStringContainsString('more_host_mismatch', (string) $cursor->record->lasterror);
+    }
+
+    /**
+     * A statement dated in the future (no stored value, no Consistent-Through header) does not
+     * move since beyond now, so the statements that arrive later are not skipped.
+     */
+    public function test_future_statement_does_not_push_since_ahead(): void {
+        $statement = [
+            'id' => \core\uuid::generate(),
+            'actor' => ['objectType' => 'Agent', 'account' => ['homePage' => 'https://portal.example.jp',
+                'name' => \core\uuid::generate()]],
+            'verb' => ['id' => \tool_eportal_xapi\api::VERB_COMPLETED],
+            'object' => ['objectType' => 'Activity', 'id' => 'http://cbt.mock.local/tao.rdf#i0001'],
+            'timestamp' => '2100-01-01T00:00:00.000Z',
+        ];
+        $this->respond([
+            new Response(200, [], '{"access_token":"tok","token_type":"Bearer","expires_in":3600}'),
+            new Response(200, [], json_encode(['statements' => [$statement]])),
+        ]);
+        $before = time();
+        $result = (new sync())->run_live();
+        $this->assertSame('ok', $result->status);
+        $this->assertTrue($result->complete);
+
+        $since = cursor::parse_time(cursor::find(cursor::SOURCE_LIVE)->record->since);
+        $this->assertLessThanOrEqual(time() - sync::OVERLAP, $since);
+        $this->assertGreaterThanOrEqual($before - sync::OVERLAP - 1, $since);
     }
 
     /**

@@ -189,6 +189,55 @@ final class lrs_client_test extends \advanced_testcase {
     }
 
     /**
+     * The Basic password is stored encrypted (settings page, upgrade step) and sent decrypted.
+     */
+    public function test_basic_password_stored_encrypted_is_decrypted(): void {
+        set_config('lrs_password', \core\encryption::encrypt('change-me'), 'tool_eportal_xapi');
+        $client = $this->client([new Response(200, [], '[]')]);
+        $client->send(self::statements());
+        $this->assertSame(
+            'Basic ' . base64_encode('moodle:change-me'),
+            $this->history[0]['request']->getHeaderLine('Authorization')
+        );
+    }
+
+    /**
+     * The OAuth 2.0 client secret is stored encrypted and sent decrypted to the token URL.
+     */
+    public function test_oauth2_client_secret_stored_encrypted_is_decrypted(): void {
+        set_config('lrs_authtype', 'oauth2', 'tool_eportal_xapi');
+        set_config('lrs_tokenurl', 'https://lrs.example/oauth/token', 'tool_eportal_xapi');
+        set_config('lrs_clientid', 'moodle', 'tool_eportal_xapi');
+        set_config('lrs_clientsecret', \core\encryption::encrypt('s3cret'), 'tool_eportal_xapi');
+        $client = $this->client([
+            new Response(200, [], '{"access_token":"t1","token_type":"bearer","expires_in":3600}'),
+            new Response(200, [], '[]'),
+        ]);
+        $client->send(self::statements());
+        $this->assertSame(
+            'Basic ' . base64_encode('moodle:s3cret'),
+            $this->history[0]['request']->getHeaderLine('Authorization')
+        );
+    }
+
+    /**
+     * The settings page stores the secrets encrypted, and an unset secret reads as '' (so the
+     * upgrade settings page never waits for it).
+     */
+    public function test_secret_setting_encrypts(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/adminlib.php');
+        $setting = new \tool_eportal_xapi\admin\setting_secret('tool_eportal_xapi/lrs_clientsecret', 'Secret', '');
+        unset_config('lrs_clientsecret', 'tool_eportal_xapi');
+        $this->assertSame('', $setting->get_setting());
+        $this->assertSame('', $setting->write_setting('s3cret'));
+        $stored = get_config('tool_eportal_xapi', 'lrs_clientsecret');
+        $this->assertNotSame('s3cret', $stored);
+        $this->assertTrue(\tool_eportal_xapi\local\config::is_encrypted($stored));
+        $this->assertSame('s3cret', \tool_eportal_xapi\local\config::get_secret('lrs_clientsecret'));
+    }
+
+    /**
      * The forwarder sends pending statements, normalised, and marks them sent.
      */
     public function test_forwarder(): void {
@@ -196,7 +245,14 @@ final class lrs_client_test extends \advanced_testcase {
         set_config('enabled', 1, 'tool_eportal_xapi');
         set_config('lrs_enabled', 1, 'tool_eportal_xapi');
         $statements = [];
-        foreach (glob(__DIR__ . '/fixtures/v6-appx8_*.json') as $file) {
+        $files = glob(__DIR__ . '/fixtures/v6-appx8_*.json') ?: [];
+        if (count($files) !== 6) {
+            self::markTestSkipped(
+                'The ICT CONNECT 21 sample fixtures (tests/fixtures/v6-appx8_*.json) are not in this copy: '
+                    . 'they are not GPL, so release packages leave them out. Run this test from a git clone.'
+            );
+        }
+        foreach ($files as $file) {
             $statements[] = json_decode(file_get_contents($file));
         }
         $statements[0]->stored = '2022-03-03T05:00:00.000Z';

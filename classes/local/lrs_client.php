@@ -140,9 +140,13 @@ class lrs_client {
                 'Authorization' => $this->authorization($attempt > 0),
             ];
             try {
-                $response = $http->request($method, $url, ['headers' => $headers, 'body' => $json]);
+                $response = $http->request(
+                    $method,
+                    $url,
+                    ['headers' => $headers, 'body' => $json] + http_factory::size_options(http_factory::MAX_SMALL_BODY)
+                );
             } catch (\GuzzleHttp\Exception\GuzzleException $e) {
-                throw new http_exception('error_lrs', 0, $e->getMessage(), 'network');
+                throw http_factory::size_failure($e) ?? new http_exception('error_lrs', 0, $e->getMessage(), 'network');
             }
             if ($response->getStatusCode() !== 401 || $attempt === 1 || config::get('lrs_authtype', 'oauth2') !== 'oauth2') {
                 return $response;
@@ -161,7 +165,7 @@ class lrs_client {
     private function authorization(bool $refresh): string {
         if (config::get('lrs_authtype', 'oauth2') === 'basic') {
             $user = (string) config::get('lrs_username', '');
-            $pass = (string) config::get('lrs_password', '');
+            $pass = config::get_secret('lrs_password');
             if ($user === '') {
                 throw new http_exception('error_notconfigured', 0, 'lrs_username', 'notconfigured');
             }
@@ -183,7 +187,7 @@ class lrs_client {
         }
         $url = trim((string) config::get('lrs_tokenurl', ''));
         $clientid = (string) config::get('lrs_clientid', '');
-        $secret = (string) config::get('lrs_clientsecret', '');
+        $secret = config::get_secret('lrs_clientsecret');
         if ($url === '' || $clientid === '') {
             throw new http_exception('error_notconfigured', 0, 'lrs_tokenurl', 'notconfigured');
         }
@@ -200,11 +204,11 @@ class lrs_client {
             $response = $http->post($url, [
                 'form_params' => $form,
                 'headers' => ['Authorization' => 'Basic ' . $basic, 'Accept' => 'application/json'],
-            ]);
+            ] + http_factory::size_options(http_factory::MAX_SMALL_BODY));
         } catch (\GuzzleHttp\Exception\GuzzleException $e) {
-            throw new http_exception('error_lrstoken', 0, $e->getMessage(), 'network');
+            throw http_factory::size_failure($e) ?? new http_exception('error_lrstoken', 0, $e->getMessage(), 'network');
         }
-        $body = json_decode((string) $response->getBody(), true);
+        $body = json_decode(http_factory::read_body($response, http_factory::MAX_SMALL_BODY), true);
         if ($response->getStatusCode() !== 200 || !is_array($body) || empty($body['access_token'])) {
             throw new http_exception(
                 'error_lrstoken',

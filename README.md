@@ -49,8 +49,9 @@ data until it has been tested against the real services.
    shorter than the LRS's `Retry-After`.
 5. **Question metadata** (daily): `getMetaInfo` for every delivery seen (V6 p.70-77); 406 (not
    public) is remembered.
-6. **Purge** (daily): statements older than the retention period are deleted, except those
-   still waiting to be forwarded.
+6. **Purge** (daily): statements fetched longer ago than the retention period are deleted,
+   except those still waiting to be forwarded. The age counts from when this site fetched a
+   statement, not from the date in it.
 
 ## Requirements
 
@@ -137,9 +138,12 @@ The settings themselves need `moodle/site:config`.
 
 ## Security notes
 
-- The LRS password and client secret are stored in Moodle's configuration table as plain text
-  (masked on the settings page), like other Moodle plugin secrets. Anyone with database access
-  or `moodle/site:config` can read them.
+- The LRS password and client secret are stored encrypted with Moodle's site encryption key
+  (`\core\encryption`); the upgrade to 2026122400 encrypts values saved by earlier builds. A
+  value set in `config.php` is used as it is. If the site's encryption key changes, enter the
+  secrets again.
+- Responses are size-capped: a study-log page or metadata response over 50 MB, or a token or
+  LRS response over 1 MB, is refused with an error instead of being read into memory.
 - The fallback RSA private key (used only without mod_mexcbt) is also stored in the plugin
   configuration, as mod_lti stores its own key. With mod_mexcbt, this plugin never holds a key.
 - Tokens are kept in memory for one task run only.
@@ -151,9 +155,10 @@ The settings themselves need `moodle/site:config`.
 Statements are personal data about children. Only the UUID identifies a learner; names and
 e-mail addresses are never stored or forwarded. The privacy provider exports and deletes a
 user's statements by user id and, when ltisource_eportal is installed, by UUID. When a Moodle
-user is deleted, their statements are deleted whether or not they were linked to the account,
-and a hash of their UUID is kept so that the same statements are not stored again by a later
-fetch and are never linked to another account. Statements already forwarded to the LRS must be
+user is deleted, or their data is erased through a data request, their statements are deleted
+whether or not they were linked to the account, and a hash of their UUID is kept so that the
+same statements are not stored again by a later fetch and are never linked to another account.
+That hash (in `tool_eportal_xapi_cursor`) is declared in the privacy metadata. Statements already forwarded to the LRS must be
 deleted in the LRS.
 
 ## For developers
@@ -161,7 +166,8 @@ deleted in the LRS.
 Other plugins read the data through `\tool_eportal_xapi\api` (no capability checks inside: the
 caller checks). Validators implement `\tool_eportal_xapi\validator\validator_interface`. Tests:
 PHPUnit (`tests/`, fixtures from 相互運用標準モデル Ver. 6.00 資料8/9, see
-`tests/fixtures/README.md`) and Behat (`tests/behat/monitor.feature`). No test reaches the network.
+`tests/fixtures/README.md`; the tests that need them are skipped in a release package, which
+leaves them out) and Behat (`tests/behat/monitor.feature`). No test reaches the network.
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Support
@@ -174,8 +180,10 @@ privately as described in [SECURITY.md](SECURITY.md), not in a public issue.
 
 GNU GPL v3 or later. © 2026 Adam Jenkins <adam@wisecat.net>. Parts adapted from Moodle's
 `mod_lti` (key generation, JWKS publishing) keep their original authors' copyright lines. The
-test fixtures in `tests/fixtures/` are sample statements copied from 相互運用標準モデル Ver. 6.00
-(© ICT CONNECT 21); see `tests/fixtures/README.md`.
+test fixtures `tests/fixtures/v6-*.json` in the git repository are sample statements copied
+from 相互運用標準モデル Ver. 6.00 (© ICT CONNECT 21) and are not covered by the GPL; they are left
+out of release packages (`.gitattributes` export-ignore), so the package is GPL only. See
+`tests/fixtures/README.md`.
 
 ---
 
@@ -222,7 +230,8 @@ Moodle 用 学習eポータル プラグイン群の一つです。
    通信障害・429・5xx・401/403・設定不足など実行全体が失敗した場合は、ステートメントを転送待ちのまま残し、
    転送を 9 分間停止します（失敗が続くたびに倍、最長 6 時間。LRS の `Retry-After` より短くはしません）。
 5. **問題メタ情報**（毎日）：取得したテストごとに getMetaInfo を呼び出します（V6 p.70-77）。406（非公開）も記録します。
-6. **削除**（毎日）：保存期間を過ぎたステートメントを削除します（転送待ちのものは残します）。
+6. **削除**（毎日）：取得してから保存期間を過ぎたステートメントを削除します（転送待ちのものは残します）。
+   期間はステートメント内の日時ではなく、このサイトが取得した時点から数えます。
 
 ## 動作要件
 
@@ -294,8 +303,11 @@ php admin/tool/eportal_xapi/cli/backfill.php --since=2026-04-01T00:00:00.000 [--
 
 ## セキュリティ上の注意
 
-- LRS のパスワードとクライアントシークレットは、他の Moodle プラグインと同様に Moodle の設定テーブルに平文で保存されます
-  （設定画面では伏せ字）。データベースにアクセスできる人や `moodle/site:config` を持つ人は読むことができます。
+- LRS のパスワードとクライアントシークレットは、Moodle のサイト暗号鍵（`\core\encryption`）で暗号化して保存します。
+  2026122400 へのアップグレードで、以前のビルドが保存した値も暗号化します。`config.php` で設定した値はそのまま使います。
+  サイトの暗号鍵が変わった場合は、シークレットを入力し直してください。
+- 応答の大きさに上限があります。学習ログのページや問題メタ情報が 50 MB、トークンや LRS の応答が 1 MB を超える場合は、
+  メモリに読み込まずにエラーとします。
 - 独自の RSA 秘密鍵（mod_mexcbt がない場合のみ使用）も、mod_lti と同様にプラグイン設定に保存されます。mod_mexcbt がある場合、本プラグインは鍵を保持しません。
 - トークンは 1 回のタスク実行の間だけメモリに保持します。
 - URL はすべて https です（「設定」参照）。すべての通信に Moodle の「ブロックするホスト」「許可するポート」設定が適用されます。
@@ -304,15 +316,17 @@ php admin/tool/eportal_xapi/cli/backfill.php --since=2026-04-01T00:00:00.000 [--
 
 ステートメントは児童生徒の個人データとして扱います。学習者を識別するのは UUID だけで、氏名やメールアドレスは保存も転送もしません。
 プライバシー API では、ユーザ ID と（ltisource_eportal がある場合は）UUID でステートメントをエクスポート・削除します。
-Moodle のユーザを削除すると、アカウントに結び付いているかどうかにかかわらずそのユーザのステートメントを削除し、UUID のハッシュを残して、
-後の取得で同じステートメントを再保存しないよう、また別のアカウントに結び付けないようにします。LRS に転送済みのステートメントは
-LRS 側で削除する必要があります。
+Moodle のユーザを削除したとき、またはデータ削除要求でデータを消去したときは、アカウントに結び付いているかどうかにかかわらず
+そのユーザのステートメントを削除し、UUID のハッシュを残して、後の取得で同じステートメントを再保存しないよう、また別のアカウントに
+結び付けないようにします。このハッシュ（`tool_eportal_xapi_cursor`）はプライバシーのメタデータに記載しています。
+LRS に転送済みのステートメントは LRS 側で削除する必要があります。
 
 ## 開発者向け
 
 他のプラグインは `\tool_eportal_xapi\api` でデータを読み込みます（内部では権限を確認しません。呼び出し側で確認してください）。
 検証クラスは `\tool_eportal_xapi\validator\validator_interface` を実装します。テスト：PHPUnit（`tests/`、相互運用標準モデル
-Ver. 6.00 資料8・9 のサンプルを使用。`tests/fixtures/README.md` 参照）と Behat（`tests/behat/monitor.feature`）。
+Ver. 6.00 資料8・9 のサンプルを使用。`tests/fixtures/README.md` 参照。リリースパッケージにはサンプルを含めないため、
+それを使うテストはスキップされます）と Behat（`tests/behat/monitor.feature`）。
 ネットワークには接続しません。[CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
 
 ## サポート
@@ -323,5 +337,6 @@ Ver. 6.00 資料8・9 のサンプルを使用。`tests/fixtures/README.md` 参�
 ## ライセンス
 
 GNU GPL v3 以降。© 2026 Adam Jenkins <adam@wisecat.net>。Moodle の `mod_lti` から取り入れた部分（鍵の生成、JWKS の公開）は
-元の著作者の著作権表示を保持しています。`tests/fixtures/` のテストデータは相互運用標準モデル Ver. 6.00（© ICT CONNECT 21）の
-サンプルステートメントの写しです（`tests/fixtures/README.md` 参照）。
+元の著作者の著作権表示を保持しています。git リポジトリの `tests/fixtures/v6-*.json` は相互運用標準モデル Ver. 6.00
+（© ICT CONNECT 21）のサンプルステートメントの写しで、GPL の対象外です。リリースパッケージには含めません（`.gitattributes` の
+export-ignore）。そのためパッケージはすべて GPL です（`tests/fixtures/README.md` 参照）。

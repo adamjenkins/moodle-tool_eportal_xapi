@@ -142,7 +142,14 @@ final class api_test extends \advanced_testcase {
     public function test_get_metainfo(): void {
         global $DB;
         $this->resetAfterTest();
-        $json = file_get_contents(__DIR__ . '/fixtures/v6-appx9_p156-160_mexcbt-metainfo-api-response.json');
+        $fixture = __DIR__ . '/fixtures/v6-appx9_p156-160_mexcbt-metainfo-api-response.json';
+        if (!is_readable($fixture)) {
+            self::markTestSkipped(
+                'The ICT CONNECT 21 sample fixture (tests/fixtures/v6-appx9_*.json) is not in this copy: '
+                    . 'it is not GPL, so release packages leave it out. Run this test from a git clone.'
+            );
+        }
+        $json = file_get_contents($fixture);
         $DB->insert_record('tool_eportal_xapi_meta', (object) ['deliveryidhash' => sha1(self::D1), 'deliveryid' => self::D1,
             'json' => $json, 'httpstatus' => 200, 'timefetched' => time()]);
         $DB->insert_record('tool_eportal_xapi_meta', (object) ['deliveryidhash' => sha1(self::D2), 'deliveryid' => self::D2,

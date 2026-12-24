@@ -33,8 +33,15 @@ final class stager_test extends \advanced_testcase {
      * @return \stdClass[]
      */
     private static function samples(): array {
+        $files = glob(__DIR__ . '/fixtures/v6-appx8_*.json') ?: [];
+        if (count($files) !== 6) {
+            self::markTestSkipped(
+                'The ICT CONNECT 21 sample fixtures (tests/fixtures/v6-appx8_*.json) are not in this copy: '
+                    . 'they are not GPL, so release packages leave them out. Run this test from a git clone.'
+            );
+        }
         $samples = [];
-        foreach (glob(__DIR__ . '/fixtures/v6-appx8_*.json') as $file) {
+        foreach ($files as $file) {
             $samples[basename($file)] = json_decode(file_get_contents($file));
         }
         return $samples;

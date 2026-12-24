@@ -2,5 +2,14 @@
 # package: Moodle Plugins directory reviewers and site admins run them.
 /.gitattributes export-ignore
 /.gitignore export-ignore
+# The ICT CONNECT 21 / MEXT V6 sample fixtures are not GPL (tests/fixtures/README.md), so they
+# stay out of release archives; the tests that read them are skipped when they are missing.
+/tests/fixtures/v6-appx8_p147-148_xapi_attempted.json export-ignore
+/tests/fixtures/v6-appx8_p148-149_xapi_completed.json export-ignore
+/tests/fixtures/v6-appx8_p149-151_xapi_answered_type1-item.json export-ignore
+/tests/fixtures/v6-appx8_p151-152_xapi_answered_type2-item.json export-ignore
+/tests/fixtures/v6-appx8_p152-154_xapi_answered_type2-interaction.json export-ignore
+/tests/fixtures/v6-appx8_p154-155_xapi_viewed.json export-ignore
+/tests/fixtures/v6-appx9_p156-160_mexcbt-metainfo-api-response.json export-ignore
 * text=auto eol=lf
 *.json text eol=lf

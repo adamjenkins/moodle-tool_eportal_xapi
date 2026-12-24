@@ -91,6 +91,52 @@ final class provider_test extends provider_testcase {
     }
 
     /**
+     * The released-UUID rows (a hash of a deleted learner's UUID and the deletion time, kept in
+     * tool_eportal_xapi_cursor) are declared, with real strings.
+     */
+    public function test_get_metadata_declares_released_uuids(): void {
+        $items = provider::get_metadata(new \core_privacy\local\metadata\collection('tool_eportal_xapi'))->get_collection();
+        $byname = [];
+        foreach ($items as $item) {
+            $byname[$item->get_name()] = $item;
+        }
+        $this->assertArrayHasKey('tool_eportal_xapi_cursor', $byname);
+        $fields = $byname['tool_eportal_xapi_cursor']->get_privacy_fields();
+        $this->assertSame(['source', 'lastrun'], array_keys($fields));
+        $strings = get_string_manager();
+        $this->assertTrue($strings->string_exists($byname['tool_eportal_xapi_cursor']->get_summary(), 'tool_eportal_xapi'));
+        foreach ($fields as $identifier) {
+            $this->assertTrue($strings->string_exists($identifier, 'tool_eportal_xapi'), $identifier);
+        }
+    }
+
+    /**
+     * A privacy erasure marks the user's UUID as released: the same statement fetched again
+     * afterwards (the 6-hour overlap re-read, or a backfill) is not stored again, so it is not
+     * linked back to the user. This works without ltisource_eportal (the UUID comes from the
+     * user's own rows).
+     */
+    public function test_erasure_releases_uuid(): void {
+        global $DB;
+        $user = $this->getDataGenerator()->create_user();
+        $uuid = \core\uuid::generate();
+        /** @var \tool_eportal_xapi_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('tool_eportal_xapi');
+        $row = $generator->create_statement(['actoruuid' => $uuid], (int) $user->id);
+        $statement = json_decode($row->statement);
+
+        $context = \core\context\user::instance($user->id);
+        provider::delete_data_for_user(new approved_contextlist($user, 'tool_eportal_xapi', [$context->id]));
+        $this->assertSame(0, $DB->count_records('tool_eportal_xapi_stmt', ['actoruuid' => $uuid]));
+
+        // The next fetch reads the same statement again.
+        $result = (new \tool_eportal_xapi\local\stager())->stage([$statement]);
+
+        $this->assertSame(0, $DB->count_records('tool_eportal_xapi_stmt', ['actoruuid' => $uuid]));
+        $this->assertSame(1, $result->released);
+    }
+
+    /**
      * Contexts and users.
      */
     public function test_contexts_and_users(): void {

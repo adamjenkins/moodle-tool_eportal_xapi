@@ -45,6 +45,10 @@ final class purge_staging_test extends \advanced_testcase {
         ];
         $DB->set_field('tool_eportal_xapi_stmt', 'forwardstatus', stager::STATUS_SENT, ['id' => $rows['oldsent']->id]);
         $DB->set_field('tool_eportal_xapi_stmt', 'forwardstatus', stager::STATUS_SENT, ['id' => $rows['newsent']->id]);
+        // Age is measured from the fetch time: the old ones were fetched 500 days ago.
+        foreach (['oldpending', 'oldsent'] as $key) {
+            $DB->set_field('tool_eportal_xapi_stmt', 'timefetched', time() - 500 * DAYSECS, ['id' => $rows[$key]->id]);
+        }
         return $rows;
     }
 
@@ -63,6 +67,32 @@ final class purge_staging_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('tool_eportal_xapi_stmt', ['id' => $rows['oldpending']->id]));
         $this->assertFalse($DB->record_exists('tool_eportal_xapi_stmt', ['id' => $rows['oldsent']->id]));
         $this->assertTrue($DB->record_exists('tool_eportal_xapi_stmt', ['id' => $rows['newsent']->id]));
+    }
+
+    /**
+     * Age is measured from when this site fetched a statement, not from the statement's own
+     * timestamp: a statement dated in the future (a misbehaving upstream) is still purged when
+     * it was fetched long ago, and an old statement fetched today (a backfill) is kept.
+     */
+    public function test_purge_uses_fetch_time(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('lrs_enabled', 1, 'tool_eportal_xapi');
+        set_config('retentiondays', 400, 'tool_eportal_xapi');
+        /** @var \tool_eportal_xapi_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('tool_eportal_xapi');
+        $future = $generator->create_statement(['timestamp' => '2100-01-01T00:00:00.000+00:00']);
+        $backfilled = $generator->create_statement(
+            ['timestamp' => gmdate('Y-m-d\TH:i:s', time() - 500 * DAYSECS) . '.000+00:00']
+        );
+        $DB->set_field_select('tool_eportal_xapi_stmt', 'forwardstatus', stager::STATUS_SENT, '1 = 1');
+        $DB->set_field('tool_eportal_xapi_stmt', 'timefetched', time() - 500 * DAYSECS, ['id' => $future->id]);
+
+        $this->expectOutputRegex('/deleted 1 statements/');
+        (new purge_staging())->execute();
+
+        $this->assertFalse($DB->record_exists('tool_eportal_xapi_stmt', ['id' => $future->id]));
+        $this->assertTrue($DB->record_exists('tool_eportal_xapi_stmt', ['id' => $backfilled->id]));
     }
 
     /**

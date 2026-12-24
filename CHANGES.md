@@ -1,6 +1,6 @@
 # Changes
 
-## 0.1.0 (unreleased, alpha)
+## 0.1.0 (2026-12-24)
 
 First version, for Moodle 5.3 only. Built and tested against a mock MEXCBT and an LRS stub;
 **unverified against the real MEXCBT**.
@@ -39,3 +39,23 @@ Changes made in the pre-publication review (2026-12-08):
 - The settings and status page say that statements fetched while LRS forwarding is off are not
   sent later.
 - Release archives now include the tests.
+
+Changes made in the release review (2026-12-24):
+
+- Erasing a user's data through a data request now also keeps a hash of their UUID, as deleting
+  the user does: the erased statements are no longer stored again (and linked back to the user)
+  by the next fetch or a backfill. Activity after the erasure is still stored.
+- The privacy metadata now lists the hashes of deleted or erased learners' UUIDs that are kept
+  for this purpose.
+- The LRS password and the LRS OAuth 2.0 client secret are now stored encrypted. Values saved
+  before are encrypted by the upgrade.
+- Responses from MEXCBT and the LRS have a size limit (50 MB for a study-log page or question
+  metadata, 1 MB for token and LRS responses). A larger response is refused with an error
+  instead of filling the memory of the cron process.
+- Stored statements are now deleted after the retention period counted from when this site
+  fetched them, not from the date in the statement, so a statement dated in the future is no
+  longer kept for ever.
+- A statement dated in the future no longer moves the fetch position past the present, which
+  could make later statements be skipped.
+- The ICT CONNECT 21 sample statements used by the tests are not GPL, so they are no longer in
+  the release package; the tests that need them are skipped there.

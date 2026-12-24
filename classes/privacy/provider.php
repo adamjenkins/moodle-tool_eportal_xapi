@@ -24,6 +24,7 @@ use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 use tool_eportal_xapi\local\identity_bridge;
+use tool_eportal_xapi\local\released_uuids;
 
 /**
  * Privacy provider: MEXCBT study-log statements are personal data.
@@ -58,6 +59,14 @@ class provider implements
             $fields[$field] = 'privacy:metadata:tool_eportal_xapi_stmt:' . $field;
         }
         $collection->add_database_table('tool_eportal_xapi_stmt', $fields, 'privacy:metadata:tool_eportal_xapi_stmt');
+
+        // A user erased or deleted leaves a one-way hash of their UUID and the time of deletion in
+        // the cursor table (local\released_uuids), linked to no user, so the same statements are
+        // not stored and linked again when they are fetched again.
+        $collection->add_database_table('tool_eportal_xapi_cursor', [
+            'source' => 'privacy:metadata:tool_eportal_xapi_cursor:source',
+            'lastrun' => 'privacy:metadata:tool_eportal_xapi_cursor:lastrun',
+        ], 'privacy:metadata:tool_eportal_xapi_cursor');
 
         $collection->add_external_location_link('mexcbt_studylog', [
             'actoruuid' => 'privacy:metadata:mexcbt_studylog:actoruuid',
@@ -222,7 +231,12 @@ class provider implements
     }
 
     /**
-     * Delete a user's rows by userid and by UUID.
+     * Delete a user's rows by userid and by UUID, and remember each UUID as released.
+     *
+     * Without the release, the next fetch's overlap re-read (sync::OVERLAP) or a backfill would
+     * stage the erased statements again and link them back to the user. As with the user_deleted
+     * observer, only statements dated up to the erasure are dropped later; new activity of a
+     * user who still exists is staged as usual.
      *
      * @param int $userid
      * @return void
@@ -230,6 +244,19 @@ class provider implements
     private static function delete_user(int $userid): void {
         global $DB;
         [$select, $params] = self::user_select($userid);
+        $uuids = $DB->get_fieldset_select(
+            'tool_eportal_xapi_stmt',
+            'DISTINCT actoruuid',
+            "({$select}) AND actoruuid <> ''",
+            $params
+        );
+        $uuid = identity_bridge::get_uuid($userid);
+        if ($uuid !== null && trim($uuid) !== '') {
+            $uuids[] = strtolower(trim($uuid));
+        }
         $DB->delete_records_select('tool_eportal_xapi_stmt', $select, $params);
+        foreach (array_unique($uuids) as $actoruuid) {
+            released_uuids::release($actoruuid);
+        }
     }
 }
